@@ -21,7 +21,21 @@ applyAppearance();
 systemAppearance.addEventListener("change", applyAppearance);
 createApp(App).mount("#app");
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(() => {
+  const showCacheError = () => {
     document.getElementById("offline-error")?.removeAttribute("hidden");
-  });
+  };
+  navigator.serviceWorker
+    .register("./sw.js")
+    .then((registration) => {
+      function watchInstallation() {
+        const worker = registration.installing;
+        worker?.addEventListener("statechange", () => {
+          if (worker.state === "redundant" && !registration.active)
+            showCacheError();
+        });
+      }
+      watchInstallation();
+      registration.addEventListener("updatefound", watchInstallation);
+    })
+    .catch(showCacheError);
 }

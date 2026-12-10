@@ -1,4 +1,7 @@
 import { test, expect, chromium } from "@playwright/test";
+import { mkdtempDisposable } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 test("a failed IndexedDB write keeps the draft and only confirms a successful retry", async ({
   page,
 }) => {
@@ -28,8 +31,9 @@ test("a failed IndexedDB write keeps the draft and only confirms a successful re
 test("create offline, reopen the browser, edit the category and keep it after reload", async ({
   baseURL,
 }, info) => {
-  const profile = info.outputPath("local-profile");
-  let context = await chromium.launchPersistentContext(profile, {
+  // Chromium writes deeply nested cache paths inside the profile on Windows.
+  await using profile = await mkdtempDisposable(join(tmpdir(), "lf-e2e-"));
+  let context = await chromium.launchPersistentContext(profile.path, {
     channel: info.project.use.channel,
     viewport: { width: 320, height: 740 },
   });
@@ -61,7 +65,7 @@ test("create offline, reopen the browser, edit the category and keep it after re
     await expect(page.getByRole("status")).toContainText("已保存到本机");
     await context.close();
 
-    context = await chromium.launchPersistentContext(profile, {
+    context = await chromium.launchPersistentContext(profile.path, {
       channel: info.project.use.channel,
       offline: true,
     });
