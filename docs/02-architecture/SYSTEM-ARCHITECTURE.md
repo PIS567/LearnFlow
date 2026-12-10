@@ -13,15 +13,27 @@
 | 云端（V0.5） | sync-engine 管本地队列、推拉、游标与重试；NestJS 模块化单体通过 Prisma 访问 PostgreSQL | 同步客户端 → 版本化 API；禁止浏览器直接访问数据库 |
 | 多平台（V2.0） | Capacitor 复用 Web 页面；微信小程序规划 uni-app 与平台存储适配器 | 共用核心、验证与协议，适配本机存储、通知和输入方式 |
 
-## 一条阅读记录如何到达首页
-
-### 已实现的 DEV-002 契约
+## 跨平台类型与事务契约
 
 `shared-types` 定义实体与空间 UUID、业务实体及时间单位，`schemas` 依赖它并用 Zod 检查外部输入。UTC 时刻使用精确至毫秒且以 Z 结尾的字符串，业务日期使用 YYYY-MM-DD，持续时间为非负安全整数秒。Decimal(16,4) 保留十进制字符串，版本号在内存为 bigint，在 JSON / 本地行载荷为正 int64 十进制字符串。项目 DTO 与业务实体通过 encodeProject / decodeProject 转换。
 
 `storage` 的 ProjectStorage 端口用 workspaceId 打开事务。get/list 过滤其他空间和墓碑，put 新增时传 null，更新时传读取的版本并写入下一修订。空间不匹配返回 wrong-space，重复创建或版本陈旧返回 conflict。回调中等待各项写入，只有外层 transaction 成功才可向用户反馈。内存适配器串行提交独立副本，回调失败丢弃副本。项目仓储行另有用于查询的索引字段；业务包按仅含 ES2022 的独立配置检查。
 
-### 进度记录链路
+## 本机私人空间与学习类别
+
+Web 在 `apps/web/src/workspace.ts` 注入设备 UUID、时钟及 Dexie 适配器。页面调用 CategoryService，核心类别用例依赖纯类型、校验与事务接口。Web 运行时使用 Vue 和 Lucide，Zod 校验输入与存储载荷，Dexie 只在浏览器适配器中访问 IndexedDB。
+
+| learnflow-local · Dexie v1 | 键与读写方 |
+| --- | --- |
+| installation | 固定主键 local，保存用户、设备、默认私人空间的独立 UUID 及创建时刻。本机用户是该私人空间的所有者。相同浏览器配置、相同源打开时复用绑定，清理站点数据后重新建立。 |
+| categories | 主键 id，按 [workspaceId, live] 读有效行，[workspaceId, slug] 唯一。初始化从 core 复制九类模板，页面经 CategoryService 读取和修改。 |
+| projects | 主键 id，按 [workspaceId, live] 读有效行。业务实体、带字符串修订的 JSON 载荷与含索引的行在仓储边界转换。项目生命周期由 DEV-010 接入。 |
+
+首次打开在覆盖三个 store 的同一读写事务内检查绑定、初始化身份与类别。重复执行按空间内置 slug 匹配，保留原 UUID。失败可重新打开或重试，成功返回前所有关联写入已经提交。日常类别和项目共享事务边界，后续启用同步时需扩展同一事务的 store 集合以包含 outbox。
+
+类别模板独立编号为 v1，含初始任务列表及默认指标的计量方式、名称、单位。内置 slug 固定，自定义 slug 从设备 UUID 生成，改名保留标识。写入时检查空间、模板结构、名称与预期修订。空间内名称按去首尾空格、NFKC 及小写比较，内置类别只读。创建项目时通过 snapshotTemplate 取得独立副本，后续类别修改只影响新快照。
+
+## 一条阅读记录如何到达首页
 
 1. 用户在详情中选择「新增页数」并输入 20。界面提交项目 ID、指标 ID、稳定的事件 ID、发生时间和数值；业务层校验空间、指标输入模式、单位与项目状态。
 2. 存储层在一个本地事务中写入事件。页面在事务成功后显示已保存，失败时保留输入。首期只表述「已保存到本机」。同步启用后，在同一事务附上待传的变更。

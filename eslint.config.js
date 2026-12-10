@@ -16,6 +16,7 @@ export default defineConfig([
   {
     files: ["**/*.vue"],
     languageOptions: { parserOptions: { parser: ts.parser } },
-    rules: { "vue/multi-word-component-names": "off" },
+    // vue-tsc checks identifiers in TypeScript script-setup blocks.
+    rules: { "no-undef": "off", "vue/multi-word-component-names": "off" },
   },
 ]);

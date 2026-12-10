@@ -2,14 +2,14 @@
 
 设计基线 0.1 · 2026-12-09 · 维护角色：项目维护者
 
-仓库使用 pnpm workspace。下列目录已落在本地仓库，空模块通过 `.gitkeep` 保留。当前可独立使用的是设计文档、Schema、主题配置、页面原型与 Issue 草案。目录以发布阶段标明将来的运行职责。
+仓库使用 pnpm workspace。已启用 apps/web 和 core、shared-types、schemas、storage、ui-tokens 五个共享包。pnpm-lock.yaml、Node 版本、CI、类型检查及浏览器验收配置均已提交。其余预留模块由对应工作单启用。
 
 ```text
 LearnFlow/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/{development,bug}.md
 │   ├── PULL_REQUEST_TEMPLATE.md
-│   └── workflows/                    CI 工作流预留
+│   └── workflows/ci.yml              冻结安装、检查、构建与浏览器测试
 ├── apps/
 │   ├── web/                          V0.1 Vue 3 与 PWA
 │   ├── api/                          V0.5 NestJS 模块化单体
@@ -65,7 +65,7 @@ LearnFlow/
 
 ## 实施阶段的落点
 
-以下为规划路径，由相应工作单创建。保留未选定的版本和许可给维护者评审，避免仓库出现无法运行的启动命令。
+以下为分期路径。LF-00 已落地，当前 Web 组合根位于 apps/web/src/workspace.ts，入口组件为 CategoryLibrary.vue。真实浏览器专项验收位于 tests/browser 和 tests/e2e。后续模块按对应工作单创建。
 
 | 何时 | 目标文件或目录 | 内容与职责 |
 | --- | --- | --- |

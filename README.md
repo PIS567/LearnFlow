@@ -2,6 +2,8 @@
 
 LearnFlow 帮助个人和家庭成员记录各自的学习进度。一页书、一次口语练习、一章课程都可以用自己的单位衡量。第一版面向浏览器，在本机完成建项目、定任务、记进度、专注学习和复盘。
 
+**当前可试用学习类别。** 第一次打开会建立本机私人空间并载入九种类别。打开「阅读」可查看页数指标和初始任务。选择「新建类别」可以为「练琴」配置图标、颜色、练习时长和单位，在「自定义类别」里重新打开并编辑。项目生命周期、进度和计时按[路线图](docs/05-development/DEVELOPMENT-ROADMAP.md)继续交付。
+
 ## 本地运行
 
 安装 Node.js **26.13.1**，在 GitHub 仓库的 **Code** 菜单复制克隆地址，执行 `git clone <仓库地址>`，进入克隆目录，再运行以下命令。Windows、macOS 与 Linux 使用相同的 pnpm 脚本。
@@ -12,7 +14,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开终端打印的本机网址（默认 `http://localhost:5173`）。Web 可直接启动，无需账号、数据库服务、环境变量或 API 密钥。
+打开终端打印的本机网址（默认 `http://localhost:5173`）。Web 可直接启动，无需账号、数据库服务、环境变量或 API 密钥。在另一个终端运行检查，或先用 Ctrl+C 停止开发服务器。
 
 ```sh
 pnpm check
@@ -20,9 +22,18 @@ pnpm build
 pnpm preview
 ```
 
-`check` 依次执行格式检查、ESLint、TypeScript/Vue 类型检查与 Vitest。生产静态文件位于 `apps/web/dist/`，`preview` 在本机提供构建结果（默认端口 4173）。GitHub Actions 在 push 和 pull request 时冻结安装并执行检查和构建。
+`check` 依次执行格式检查、ESLint、TypeScript/Vue 类型检查与 Vitest。生产静态文件位于 `apps/web/dist/`，`preview` 在本机提供构建结果（默认端口 4173）。要试离线重开，请在预览地址首次联网打开，待 Service Worker 完成缓存，再断网回到同一浏览器配置和地址。开发与预览的端口各有独立的 IndexedDB 空间。
 
-## 六项交付
+浏览器测试单独运行，使用真实 Chromium 验证事务、并发初始化和离线重开。GitHub Actions 在 push 和 pull request 时冻结安装，执行检查、生产构建和浏览器测试。
+
+```sh
+pnpm exec playwright install --no-shell chromium
+pnpm test:e2e
+```
+
+Linux 首次安装浏览器时可用 `pnpm exec playwright install --with-deps --no-shell chromium` 一并安装系统依赖。完整验收记录见[测试计划](docs/06-testing/TEST-PLAN.md)。
+
+## 设计与开发索引
 
 | 从这里开始 | 用途 |
 | --- | --- |

@@ -131,4 +131,20 @@ export const projectStorageCases = {
       "conflict",
     );
   },
+  async parallelWritesInOneTransaction(storage: ProjectStorage) {
+    await rejects(
+      storage.transaction(space, async (tx) => {
+        await Promise.all([
+          tx.projects.put(project, null),
+          tx.projects.put(project, null),
+        ]);
+      }),
+      "conflict",
+    );
+    check(
+      (await storage.transaction(space, (tx) => tx.projects.list())).length ===
+        0,
+      "Partial insert after duplicate UUID",
+    );
+  },
 };

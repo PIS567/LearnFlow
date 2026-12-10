@@ -44,3 +44,4 @@ export interface LearningProject extends WorkspaceEntity {
   tags: string[];
   settings: Record<string, JsonValue>;
 }
+export * from "./category";

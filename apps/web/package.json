@@ -10,7 +10,12 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@learnflow/core": "workspace:*",
+    "@learnflow/schemas": "workspace:*",
+    "@learnflow/shared-types": "workspace:*",
+    "@learnflow/storage": "workspace:*",
     "@learnflow/ui-tokens": "workspace:*",
+    "@lucide/vue": "1.89.0",
     "vue": "3.5.47"
   },
   "devDependencies": {
