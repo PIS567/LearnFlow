@@ -15,12 +15,15 @@
     "preview": "pnpm --filter @learnflow/web preview",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc -p tsconfig.tools.json && pnpm --filter @learnflow/web typecheck",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.tools.json && pnpm --filter @learnflow/web typecheck",
     "test": "vitest run",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@learnflow/schemas": "workspace:*",
+    "@learnflow/shared-types": "workspace:*",
+    "@learnflow/storage": "workspace:*",
     "@learnflow/ui-tokens": "workspace:*",
     "@types/node": "26.6.11",
     "eslint": "10.16.0",
