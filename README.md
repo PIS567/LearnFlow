@@ -2,7 +2,25 @@
 
 LearnFlow 帮助个人和家庭成员记录各自的学习进度。一页书、一次口语练习、一章课程都可以用自己的单位衡量。第一版面向浏览器，在本机完成建项目、定任务、记进度、专注学习和复盘。
 
-**当前交付为开发设计基线，2026-12-09，待评审。** 可以直接阅读 Markdown、在浏览器打开静态原型、检查设计令牌和云端数据模型。应用启动、安装部署和云服务将随对应里程碑交付。
+## 本地运行
+
+安装 Node.js **26.13.1**，在 GitHub 仓库的 **Code** 菜单复制克隆地址，执行 `git clone <仓库地址>`，进入克隆目录，再运行以下命令。Windows、macOS 与 Linux 使用相同的 pnpm 脚本。
+
+```sh
+npm install --global pnpm@11.25.0
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开终端打印的本机网址（默认 `http://localhost:5173`）。Web 可直接启动，无需账号、数据库服务、环境变量或 API 密钥。
+
+```sh
+pnpm check
+pnpm build
+pnpm preview
+```
+
+`check` 依次执行格式检查、ESLint、TypeScript/Vue 类型检查与 Vitest。生产静态文件位于 `apps/web/dist/`，`preview` 在本机提供构建结果（默认端口 4173）。GitHub Actions 在 push 和 pull request 时冻结安装并执行检查和构建。
 
 ## 六项交付
 

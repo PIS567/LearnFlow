@@ -1,0 +1,11 @@
+# Design documents, prototype and design-tool exports retain their source layout.
+*.md
+docs/
+themes/
+packages/ui-tokens/tokens.json
+prisma/
+pnpm-lock.yaml
+dist/
+coverage/
+test-results/
+playwright-report/
