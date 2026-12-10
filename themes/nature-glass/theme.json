@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "nature-glass",
+  "label": "Nature Glass",
+  "previewAppearance": "light",
+  "palette": {
+    "light": {
+      "canvas": "#EDF4EC",
+      "surface": "#FBFFFA",
+      "surfaceSubtle": "#E1EEE1",
+      "text": "#20372B",
+      "textMuted": "#455F4E",
+      "action": "#2D6547",
+      "actionHover": "#215338",
+      "controlBorder": "#65806B",
+      "focus": "#28603D",
+      "accentWash": "#D7EFDE",
+      "success": "#116547",
+      "warning": "#815205",
+      "danger": "#A32B3D",
+      "onAction": "#FFFFFF",
+      "surfaceGlass": "rgba(255,255,255,0.68)",
+      "glassBorder": "rgba(255,255,255,0.82)",
+      "shadow": "0 8px 30px rgba(65,76,130,0.08)",
+      "scrim": "rgba(22,26,46,0.42)"
+    },
+    "dark": {
+      "canvas": "#16271F",
+      "surface": "#203229",
+      "surfaceSubtle": "#2B4335",
+      "text": "#ECF8EE",
+      "textMuted": "#B8D1BE",
+      "action": "#92D5AC",
+      "actionHover": "#A9E4BF",
+      "controlBorder": "#84A78F",
+      "focus": "#9ADBB1",
+      "accentWash": "#2B4938",
+      "success": "#82E2B7",
+      "warning": "#FFD187",
+      "danger": "#FFA8B2",
+      "onAction": "#111523",
+      "surfaceGlass": "rgba(32,50,41,0.88)",
+      "glassBorder": "rgba(172,182,217,0.20)",
+      "shadow": "0 8px 30px rgba(0,0,0,0.25)",
+      "scrim": "rgba(0,0,0,0.66)"
+    }
+  }
+}

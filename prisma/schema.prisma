@@ -1,0 +1,470 @@
+// LearnFlow 云端数据基线。字段语义和 SQL 补充约束见 docs/03-database/MIGRATION-DESIGN.md。
+// 适配 Prisma ORM 7。首次实现 API 时在 prisma.config.ts 配置数据源连接。
+generator client {
+  provider = "prisma-client"
+  output   = "../apps/api/src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum WorkspaceType {
+  PERSONAL
+  SHARED
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum ProjectStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum NodeType {
+  STAGE
+  TASK
+  MILESTONE
+}
+
+enum NodeStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum DependencyType {
+  FINISH_TO_START
+}
+
+enum MetricType {
+  COUNT
+  DURATION
+  PERCENT
+  TASK
+  RATING
+  SCORE
+  MILESTONE
+  CHAPTER
+}
+
+enum Aggregation {
+  SUM
+  LATEST
+  AVERAGE
+  MAX
+  MIN
+}
+
+enum MetricRole {
+  COMPLETION
+  INVESTMENT
+  MASTERY
+  CUSTOM
+}
+
+enum InputMode {
+  MANUAL
+  TASKS
+  TIMER
+}
+
+enum RecordOperation {
+  ADD
+  SET
+}
+
+enum TimerMode {
+  STOPWATCH
+  COUNTDOWN
+  POMODORO
+}
+
+enum SessionPhase {
+  FOCUS
+  BREAK
+}
+
+enum SessionStatus {
+  RUNNING
+  PAUSED
+  COMPLETED
+  INTERRUPTED
+}
+
+enum Appearance {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum Density {
+  COMFORTABLE
+  COMPACT
+}
+
+enum DevicePlatform {
+  WEB
+  ANDROID
+  MINIAPP
+}
+
+enum ChangeOperation {
+  UPSERT
+  DELETE
+}
+
+model User {
+  id              String            @id @default(uuid()) @db.Uuid
+  email           String            @unique @db.VarChar(255)
+  passwordHash    String?           @map("password_hash") @db.Text
+  displayName     String            @map("display_name") @db.VarChar(100)
+  avatarUrl       String?           @map("avatar_url") @db.Text
+  status          UserStatus        @default(ACTIVE)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ownedSpaces     Workspace[]
+  memberships     WorkspaceMember[]
+  createdProjects LearningProject[]
+  sessions        StudySession[]
+  logs            LearningLog[]
+  progressRecords ProgressRecord[]
+  preferences     UserPreference?
+  devices         Device[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id            String            @id @default(uuid()) @db.Uuid
+  name          String            @db.VarChar(100)
+  ownerId       String            @map("owner_id") @db.Uuid
+  workspaceType WorkspaceType     @default(PERSONAL) @map("workspace_type")
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  version       BigInt            @default(1)
+  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  members       WorkspaceMember[]
+  categories    Category[]
+  projects      LearningProject[]
+  sessions      StudySession[]
+  logs          LearningLog[]
+  changes       SyncChange[]
+  mutations     SyncMutation[]
+
+  @@index([ownerId])
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String     @id @default(uuid()) @db.Uuid
+  workspaceId String     @map("workspace_id") @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  role        MemberRole
+  joinedAt    DateTime   @default(now()) @map("joined_at") @db.Timestamptz(3)
+  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  version     BigInt     @default(1)
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workspaceId, userId])
+  @@index([userId, deletedAt])
+  @@map("workspace_members")
+}
+
+model Category {
+  id             String            @id @default(uuid()) @db.Uuid
+  workspaceId    String            @map("workspace_id") @db.Uuid
+  name           String            @db.VarChar(80)
+  slug           String            @db.VarChar(80)
+  icon           String            @db.VarChar(80)
+  color          String            @db.VarChar(20)
+  templateConfig Json              @default("{}") @map("template_config") @db.JsonB
+  isSystem       Boolean           @default(false) @map("is_system")
+  sortOrder      Int               @default(0) @map("sort_order")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?         @map("deleted_at") @db.Timestamptz(3)
+  version        BigInt            @default(1)
+  workspace      Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projects       LearningProject[]
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, deletedAt, sortOrder])
+  @@map("categories")
+}
+
+model LearningProject {
+  id          String           @id @default(uuid()) @db.Uuid
+  workspaceId String           @map("workspace_id") @db.Uuid
+  categoryId  String           @map("category_id") @db.Uuid
+  createdBy   String           @map("created_by") @db.Uuid
+  title       String           @db.VarChar(200)
+  description String?          @db.Text
+  goal        String?          @db.Text
+  status      ProjectStatus    @default(ACTIVE)
+  priority    Int              @default(0) @db.SmallInt
+  startDate   DateTime?        @map("start_date") @db.Date
+  targetDate  DateTime?        @map("target_date") @db.Date
+  tags        String[]         @default([])
+  settings    Json             @default("{}") @db.JsonB
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  version     BigInt           @default(1)
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category    Category         @relation(fields: [workspaceId, categoryId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  creator     User             @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  nodes       LearningNode[]
+  metrics     ProgressMetric[]
+  sessions    StudySession[]
+  logs        LearningLog[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, deletedAt, status, updatedAt])
+  @@index([workspaceId, categoryId])
+  @@map("learning_projects")
+}
+
+model LearningNode {
+  id                 String           @id @default(uuid()) @db.Uuid
+  workspaceId        String           @map("workspace_id") @db.Uuid
+  projectId          String           @map("project_id") @db.Uuid
+  parentId           String?          @map("parent_id") @db.Uuid
+  nodeType           NodeType         @map("node_type")
+  title              String           @db.VarChar(200)
+  description        String?          @db.Text
+  status             NodeStatus       @default(TODO)
+  sortOrder          Int              @default(0) @map("sort_order")
+  estimatedMinutes   Int?             @map("estimated_minutes")
+  weight             Decimal          @default(1) @db.Decimal(8, 3)
+  completionCriteria Json             @default("{}") @map("completion_criteria") @db.JsonB
+  dueAt              DateTime?        @map("due_at") @db.Timestamptz(3)
+  completedAt        DateTime?        @map("completed_at") @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  version            BigInt           @default(1)
+  project            LearningProject  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  parent             LearningNode?    @relation("NodeTree", fields: [workspaceId, projectId, parentId], references: [workspaceId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+  children           LearningNode[]   @relation("NodeTree")
+  requires           NodeDependency[] @relation("Dependent")
+  requiredBy         NodeDependency[] @relation("Prerequisite")
+  sessions           StudySession[]
+  logs               LearningLog[]
+
+  @@unique([workspaceId, projectId, id])
+  @@index([workspaceId, projectId, parentId, sortOrder, id])
+  @@index([workspaceId, deletedAt, dueAt])
+  @@map("learning_nodes")
+}
+
+model NodeDependency {
+  id                 String         @id @default(uuid()) @db.Uuid
+  workspaceId        String         @map("workspace_id") @db.Uuid
+  projectId          String         @map("project_id") @db.Uuid
+  nodeId             String         @map("node_id") @db.Uuid
+  prerequisiteNodeId String         @map("prerequisite_node_id") @db.Uuid
+  dependencyType     DependencyType @default(FINISH_TO_START) @map("dependency_type")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  version            BigInt         @default(1)
+  node               LearningNode   @relation("Dependent", fields: [workspaceId, projectId, nodeId], references: [workspaceId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+  prerequisite       LearningNode   @relation("Prerequisite", fields: [workspaceId, projectId, prerequisiteNodeId], references: [workspaceId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workspaceId, projectId, nodeId, prerequisiteNodeId])
+  @@index([workspaceId, projectId, prerequisiteNodeId])
+  @@map("node_dependencies")
+}
+
+model ProgressMetric {
+  id            String           @id @default(uuid()) @db.Uuid
+  workspaceId   String           @map("workspace_id") @db.Uuid
+  projectId     String           @map("project_id") @db.Uuid
+  name          String           @db.VarChar(100)
+  metricType    MetricType       @map("metric_type")
+  unit          String           @db.VarChar(30)
+  targetValue   Decimal?         @map("target_value") @db.Decimal(16, 4)
+  aggregation   Aggregation
+  metricRole    MetricRole       @map("metric_role")
+  inputMode     InputMode        @default(MANUAL) @map("input_mode")
+  isPrimary     Boolean          @default(false) @map("is_primary")
+  displayConfig Json             @default("{}") @map("display_config") @db.JsonB
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  version       BigInt           @default(1)
+  project       LearningProject  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  records       ProgressRecord[]
+
+  @@unique([workspaceId, projectId, id])
+  @@index([workspaceId, projectId, deletedAt])
+  @@map("progress_metrics")
+}
+
+model ProgressRecord {
+  id          String          @id @default(uuid()) @db.Uuid
+  workspaceId String          @map("workspace_id") @db.Uuid
+  projectId   String          @map("project_id") @db.Uuid
+  metricId    String          @map("metric_id") @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  deviceId    String?         @map("device_id") @db.Uuid
+  value       Decimal         @db.Decimal(16, 4)
+  operation   RecordOperation
+  note        String?         @db.Text
+  occurredAt  DateTime        @map("occurred_at") @db.Timestamptz(3)
+  sourceKey   String?         @map("source_key") @db.VarChar(160)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt   DateTime?       @map("deleted_at") @db.Timestamptz(3)
+  version     BigInt          @default(1)
+  metric      ProgressMetric  @relation(fields: [workspaceId, projectId, metricId], references: [workspaceId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  device      Device?         @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([metricId, sourceKey])
+  @@index([workspaceId, projectId, metricId, occurredAt, id])
+  @@map("progress_records")
+}
+
+model StudySession {
+  id              String           @id @default(uuid()) @db.Uuid
+  workspaceId     String           @map("workspace_id") @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  projectId       String?          @map("project_id") @db.Uuid
+  nodeId          String?          @map("node_id") @db.Uuid
+  deviceId        String?          @map("device_id") @db.Uuid
+  startedAt       DateTime         @map("started_at") @db.Timestamptz(3)
+  endedAt         DateTime?        @map("ended_at") @db.Timestamptz(3)
+  pausedAt        DateTime?        @map("paused_at") @db.Timestamptz(3)
+  durationSeconds Int              @default(0) @map("duration_seconds")
+  pausedSeconds   Int              @default(0) @map("paused_seconds")
+  plannedSeconds  Int?             @map("planned_seconds")
+  intervals       Json             @default("[]") @db.JsonB
+  timerMode       TimerMode        @map("timer_mode")
+  phase           SessionPhase     @default(FOCUS)
+  status          SessionStatus    @default(RUNNING)
+  note            String?          @db.Text
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  version         BigInt           @default(1)
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project         LearningProject? @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  node            LearningNode?    @relation(fields: [workspaceId, projectId, nodeId], references: [workspaceId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+  device          Device?          @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: Restrict)
+  logs            LearningLog[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, userId, startedAt])
+  @@index([workspaceId, projectId, startedAt])
+  @@map("study_sessions")
+}
+
+model LearningLog {
+  id             String           @id @default(uuid()) @db.Uuid
+  workspaceId    String           @map("workspace_id") @db.Uuid
+  userId         String           @map("user_id") @db.Uuid
+  projectId      String?          @map("project_id") @db.Uuid
+  nodeId         String?          @map("node_id") @db.Uuid
+  sessionId      String?          @map("session_id") @db.Uuid
+  logDate        DateTime         @map("log_date") @db.Date
+  content        String           @db.Text
+  learnedContent String?          @map("learned_content") @db.Text
+  blockers       String?          @db.Text
+  nextStep       String?          @map("next_step") @db.Text
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  version        BigInt           @default(1)
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        LearningProject? @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+  node           LearningNode?    @relation(fields: [workspaceId, projectId, nodeId], references: [workspaceId, projectId, id], onDelete: Restrict, onUpdate: Restrict)
+  session        StudySession?    @relation(fields: [workspaceId, sessionId], references: [workspaceId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([workspaceId, logDate, id])
+  @@index([workspaceId, projectId, logDate])
+  @@index([workspaceId, sessionId])
+  @@map("learning_logs")
+}
+
+model UserPreference {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @unique @map("user_id") @db.Uuid
+  themeId     String     @default("glass-light") @map("theme_id") @db.VarChar(80)
+  appearance  Appearance @default(SYSTEM)
+  accentColor String?    @map("accent_color") @db.VarChar(20)
+  density     Density    @default(COMFORTABLE)
+  preferences Json       @default("{}") @db.JsonB
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version     BigInt     @default(1)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("user_preferences")
+}
+
+model Device {
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @map("user_id") @db.Uuid
+  deviceName      String           @map("device_name") @db.VarChar(100)
+  platform        DevicePlatform
+  lastSeenAt      DateTime?        @map("last_seen_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  revokedAt       DateTime?        @map("revoked_at") @db.Timestamptz(3)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions        StudySession[]
+  progressRecords ProgressRecord[]
+  mutations       SyncMutation[]
+
+  @@unique([userId, id])
+  @@map("devices")
+}
+
+model SyncChange {
+  changeId      BigInt          @id @default(autoincrement()) @map("change_id")
+  workspaceId   String          @map("workspace_id") @db.Uuid
+  entityType    String          @map("entity_type") @db.VarChar(40)
+  entityId      String          @map("entity_id") @db.Uuid
+  operation     ChangeOperation
+  entityVersion BigInt          @map("entity_version")
+  payload       Json            @db.JsonB
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace     Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workspaceId, entityType, entityId, entityVersion])
+  @@index([workspaceId, changeId])
+  @@map("sync_changes")
+}
+
+model SyncMutation {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  deviceId    String    @map("device_id") @db.Uuid
+  mutationId  String    @map("mutation_id") @db.Uuid
+  requestHash String    @map("request_hash") @db.Char(64)
+  result      Json      @db.JsonB
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  device      Device    @relation(fields: [deviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([deviceId, mutationId])
+  @@index([workspaceId, createdAt])
+  @@map("sync_mutations")
+}
