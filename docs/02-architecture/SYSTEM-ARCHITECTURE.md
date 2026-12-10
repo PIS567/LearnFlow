@@ -27,11 +27,24 @@ Web 在 `apps/web/src/workspace.ts` 注入设备 UUID、时钟及 Dexie 适配�
 | --- | --- |
 | installation | 固定主键 local，保存用户、设备、默认私人空间的独立 UUID 及创建时刻。本机用户是该私人空间的所有者。相同浏览器配置、相同源打开时复用绑定，清理站点数据后重新建立。 |
 | categories | 主键 id，按 [workspaceId, live] 读有效行，[workspaceId, slug] 唯一。初始化从 core 复制九类模板，页面经 CategoryService 读取和修改。 |
-| projects | 主键 id，按 [workspaceId, live] 读有效行。业务实体、带字符串修订的 JSON 载荷与含索引的行在仓储边界转换。项目生命周期由 DEV-010 接入。 |
+| projects | 主键 id，按 [workspaceId, live] 读有效行。ProjectService 在同一事务中读取类别、检查版本和提交项目。 |
 
 首次打开在覆盖三个 store 的同一读写事务内检查绑定、初始化身份与类别。重复执行按空间内置 slug 匹配，保留原 UUID。失败可重新打开或重试，成功返回前所有关联写入已经提交。日常类别和项目共享事务边界，后续启用同步时需扩展同一事务的 store 集合以包含 outbox。
 
 类别模板独立编号为 v1，含初始任务列表及默认指标的计量方式、名称、单位。内置 slug 固定，自定义 slug 从设备 UUID 生成，改名保留标识。写入时检查空间、模板结构、名称与预期修订。空间内名称按去首尾空格、NFKC 及小写比较，内置类别只读。创建项目时通过 snapshotTemplate 取得独立副本，后续类别修改只影响新快照。
+
+## 项目生命周期（DEV-010）
+
+Web 组合根 `openWorkspace()` 用本机身份装配 `projects` 服务。调用方为新项目生成一次 UUID，重试复用该 ID。创建时复制所选类别的任务和指标模板到 `settings.template`。编辑保留快照，即使用户更换类别。标签随项目保存，自定义 JSON 属性保存在 `settings.attributesV1`。数据库沿用 Dexie v1。
+
+| 操作 | 成功结果 | 可恢复情况 |
+| --- | --- | --- |
+| create / edit | 返回已提交的项目。默认 ACTIVE，可设置 DRAFT、ACTIVE、PAUSED、COMPLETED。编辑仅合并所给字段，日期按合并后的完整区间校验。 | 输入错误通过 issues[].path 指向 title、targetDate 等字段。missing-category 指向 categoryId，请重新选择本空间类别。conflict 时回读最新版本再提交。 |
+| list / get / readContents | 默认列表显示未归档项目；传 ARCHIVED 可查归档列表。按 ID 可查归档详情和历史。关联读在同一事务内先定位父项目，读方以该项目 ID 查询子项。 | 当前空间查不到有效项目时 get / readContents 返回 undefined，后者跳过关联查询。 |
+| archive / restore | 归档在同一次写入中保存原状态，恢复时取回；项目 UUID、模板和历史归属保留。 | 归档项目编辑返回 archived，恢复活动项目返回 not-archived。旧归档记录缺少有效原状态时返回 restore-status-required，调用方可显式指定恢复状态。 |
+| remove | 取消返回 cancelled。明确确认后保留完整项目，写入 deletedAt、updatedAt 与下一修订，返回 deleted。读模型隐藏项目及其内容。重复确认返回 absent。 | 删除时版本已变化则返回 conflict，重新读取并确认。写入失败可用原版本重试。 |
+
+任务、指标与日志的独立存储分别随对应工作单接入；这些读方应沿用上述父项目可见性检查。独立学习日志按其自身归属查询。
 
 ## 一条阅读记录如何到达首页
 

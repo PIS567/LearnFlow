@@ -1,5 +1,5 @@
 import { DexieStorage } from "@learnflow/storage/dexie";
-import { seedCategories } from "@learnflow/core";
+import { ProjectService, seedCategories } from "@learnflow/core";
 import { entityIdSchema, utcInstantSchema } from "@learnflow/schemas";
 import { projectStorageCases, project } from "../contracts/project-storage";
 const env = {
@@ -9,6 +9,45 @@ const env = {
 const seed: Parameters<DexieStorage["initialize"]>[0] = (tx, identity) =>
   seedCategories(tx, identity.workspaceId, env);
 const checks = {
+  async projectLifecycle() {
+    const name = crypto.randomUUID();
+    const db = new DexieStorage(name);
+    const projectId = env.newId();
+    try {
+      const identity = await db.initialize(seed);
+      const [category] = await db.transaction(identity.workspaceId, (tx) =>
+        tx.categories.list(),
+      );
+      const service = new ProjectService(db, identity, env.now);
+      await service.create(projectId, {
+        title: "第一首曲子",
+        categoryId: category.id,
+        status: "PAUSED",
+      });
+      await service.archive(projectId, 1n);
+    } finally {
+      db.close();
+    }
+    const reopened = new DexieStorage(name);
+    try {
+      const identity = await reopened.initialize(seed);
+      const service = new ProjectService(reopened, identity, env.now);
+      const archived = await service.list("ARCHIVED");
+      const restored = await service.restore(projectId, 2n);
+      const edited = await service.edit(projectId, restored.version, {
+        title: "第二首曲子",
+      });
+      await service.remove(projectId, edited.version, true);
+      return {
+        found: archived.some((p) => p.id === projectId),
+        status: restored.status,
+        title: edited.title,
+        remaining: (await service.list()).length,
+      };
+    } finally {
+      reopened.close();
+    }
+  },
   async contract() {
     for (const [name, verify] of Object.entries(projectStorageCases)) {
       const db = new DexieStorage(crypto.randomUUID());

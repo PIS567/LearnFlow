@@ -9,6 +9,18 @@ test("Dexie satisfies the same project contract as memory", async ({
 }) => {
   await page.evaluate(() => window.storageChecks.contract());
 });
+test("project lifecycle survives closing and reopening IndexedDB", async ({
+  page,
+}) => {
+  expect(
+    await page.evaluate(() => window.storageChecks.projectLifecycle()),
+  ).toEqual({
+    found: true,
+    status: "PAUSED",
+    title: "第二首曲子",
+    remaining: 0,
+  });
+});
 test("two tabs atomically initialize the same identity and nine templates", async ({
   page,
   context,
