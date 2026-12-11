@@ -54,7 +54,12 @@ const settings = ref(false),
     </button>
   </nav>
   <div class="shell-body">
-    <main id="workspace" class="container" tabindex="-1"><RouterView /></main>
+    <main id="workspace" class="container" tabindex="-1">
+      <RouterView v-slot="{ Component }"
+        ><KeepAlive include="ProjectsPage"
+          ><component :is="Component" /></KeepAlive
+      ></RouterView>
+    </main>
   </div>
   <ThemeDialog v-if="settings" @close="settings = false" />
 </template>

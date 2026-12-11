@@ -74,10 +74,14 @@ export class ProjectService {
       tx.projects.get(id),
     );
   }
-  list(status?: Status) {
+  list(status?: Status | "all") {
     return this.storage.transaction(this.identity.workspaceId, async (tx) =>
       (await tx.projects.list())
-        .filter((p) => (status ? p.status === status : p.status !== "ARCHIVED"))
+        .filter(
+          (p) =>
+            status === "all" ||
+            (status ? p.status === status : p.status !== "ARCHIVED"),
+        )
         .sort(
           (a, b) =>
             b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),

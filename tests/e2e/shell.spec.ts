@@ -149,12 +149,27 @@ test("failed production shell update keeps the old active worker and saved learn
     ).toBeVisible();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     fail = true;
+    await page.getByRole("link", { name: "项目", exact: true }).click();
+    await page.getByRole("button", { name: "新建项目", exact: true }).click();
+    await page.getByLabel("项目名称", { exact: true }).fill("更新前的学习项目");
+    await page
+      .getByLabel("学习类别", { exact: true })
+      .selectOption({ label: "更新演练" });
+    await page.getByRole("button", { name: "保存项目" }).click();
+    await expect(
+      page.getByRole("heading", { name: "更新前的学习项目" }),
+    ).toBeVisible();
     await page.evaluate(async () => {
       await (await navigator.serviceWorker.ready).update();
     });
     await expect(page.getByText(/更新失败，当前版本/)).toBeVisible();
     await context.setOffline(true);
     await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "更新前的学习项目" }),
+    ).toBeVisible();
+    await expect(page.getByText("更新演练", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "首页", exact: true }).click();
     await page.getByRole("button", { name: /自定义类别/ }).click();
     await expect(
       page.getByRole("button", { name: "编辑更新演练" }),
