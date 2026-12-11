@@ -71,6 +71,9 @@ importers:
       '@learnflow/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      '@learnflow/theme-engine':
+        specifier: workspace:*
+        version: link:../../packages/theme-engine
       '@learnflow/ui-tokens':
         specifier: workspace:*
         version: link:../../packages/ui-tokens
@@ -80,6 +83,9 @@ importers:
       vue:
         specifier: 3.5.47
         version: 3.5.47(typescript@6.0.3)
+      vue-router:
+        specifier: 4.6.5
+        version: 4.6.5(vue@3.5.47(typescript@6.0.3))
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: 6.1.1
@@ -125,6 +131,8 @@ importers:
       dexie:
         specifier: 4.4.7
         version: 4.4.7
+
+  packages/theme-engine: {}
 
   packages/ui-tokens: {}
 
@@ -486,6 +494,9 @@ packages:
 
   '@vue/compiler-ssr@3.5.47':
     resolution: {integrity: sha512-7Ck+2eIkftCCw/07GaGJhPoH5UB2GLmP4XQz5BjyVyuL0CEKw0WQvLVb0iTdhMsSdcvcWfKTC+/Tf/NJGOa27w==}
+
+  '@vue/devtools-api@6.6.4':
+    resolution: {integrity: sha512-sGhTPMuXqZ1rVOk32RylztWkfXTRhuS7vgAKv0zjqk8gbsHkJ7xfFf+jbySxt7tWObEJwyKaHMikV/WGDiQm8g==}
 
   '@vue/language-core@3.4.1':
     resolution: {integrity: sha512-xY85jN20QD7ixRF0vKxm2LsQrD6zNHkP9uQe056lA1hm8JS92prpABJkeBI7NVm28FqlKv+xtvq6zrTMKsVcqw==}
@@ -1086,6 +1097,11 @@ packages:
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
 
+  vue-router@4.6.5:
+    resolution: {integrity: sha512-HBoGqixpB2ej1kI17NotdOatUdKIsi3yfOQ5vhwAhcoHk90+JtwtIy7MEeOqdPi1+npmQVMEu5F+Hvw+3TU48w==}
+    peerDependencies:
+      vue: ^3.5.0
+
   vue-tsc@3.4.1:
     resolution: {integrity: sha512-0ACJCrew8n0/eEMGcLNlBii7rBfQ4DK8l0SnNtA7PC9M91rCkRw9daYBkakAShJwOMhJPxOa6dgKA+m6qtIzsQ==}
     hasBin: true
@@ -1465,6 +1481,8 @@ snapshots:
     dependencies:
       '@vue/compiler-dom': 3.5.47
       '@vue/shared': 3.5.47
+
+  '@vue/devtools-api@6.6.4': {}
 
   '@vue/language-core@3.4.1':
     dependencies:
@@ -1979,6 +1997,11 @@ snapshots:
       semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
+
+  vue-router@4.6.5(vue@3.5.47(typescript@6.0.3)):
+    dependencies:
+      '@vue/devtools-api': 6.6.4
+      vue: 3.5.47(typescript@6.0.3)
 
   vue-tsc@3.4.1(typescript@6.0.3):
     dependencies:

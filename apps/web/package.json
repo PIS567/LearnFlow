@@ -14,9 +14,11 @@
     "@learnflow/schemas": "workspace:*",
     "@learnflow/shared-types": "workspace:*",
     "@learnflow/storage": "workspace:*",
+    "@learnflow/theme-engine": "workspace:*",
     "@learnflow/ui-tokens": "workspace:*",
     "@lucide/vue": "1.89.0",
-    "vue": "3.5.47"
+    "vue": "3.5.47",
+    "vue-router": "4.6.5"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "6.1.1",

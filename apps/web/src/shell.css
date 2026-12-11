@@ -1,0 +1,128 @@
+a {
+  color: var(--action);
+}
+.section-panel {
+  margin-top: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+}
+.choice input {
+  width: 1.1rem;
+  min-height: initial;
+  height: 1.1rem;
+}
+.shell-nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem;
+  background: var(--surface);
+  border-right: 1px solid var(--surfaceSubtle);
+  z-index: 2;
+}
+.shell-nav a,
+.shell-nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  background: transparent;
+  border-radius: 0.75rem;
+  color: var(--textMuted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.shell-nav .brand {
+  margin: 0 0 2.5rem 0.75rem;
+  color: var(--text);
+}
+.shell-nav .current {
+  background: var(--accentWash);
+  color: var(--action);
+}
+.shell-nav button.appearance {
+  margin-top: auto;
+}
+.shell-body {
+  margin-left: 248px;
+}
+.shell-body main {
+  width: min(calc(100% - 4rem), 72rem);
+}
+.tablet-toggle {
+  display: none !important;
+}
+.skip {
+  z-index: 6;
+}
+.cache-status {
+  background: var(--surface);
+  padding: 0.7rem;
+  color: var(--text);
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .tablet-toggle {
+    display: flex !important;
+  }
+  .shell-nav.compact {
+    width: 72px;
+  }
+  .shell-nav.compact .nav-text,
+  .shell-nav.compact .brand-name {
+    display: none;
+  }
+  .shell-nav.compact .brand {
+    margin-inline: 0;
+  }
+  .shell-nav.compact a,
+  .shell-nav.compact button {
+    padding-inline: 0.5rem;
+    justify-content: center;
+  }
+  .compact + .shell-body {
+    margin-left: 72px;
+  }
+}
+@media (max-width: 639px) {
+  .shell-nav {
+    inset: auto 0 0;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    border-top: 1px solid var(--controlBorder);
+    gap: 0;
+    padding: 0.25rem 0 max(0.25rem, env(safe-area-inset-bottom));
+  }
+  .shell-nav .brand {
+    display: none;
+  }
+  .shell-nav a,
+  .shell-nav button {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.77rem;
+    padding: 0.3rem;
+    min-width: 48px;
+  }
+  .shell-nav button.appearance {
+    margin: 0;
+  }
+  .shell-body {
+    margin: 0;
+    padding-bottom: 5rem;
+  }
+  .shell-body main {
+    width: calc(100% - 2rem);
+  }
+}

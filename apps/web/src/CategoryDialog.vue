@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { X } from "@lucide/vue";
+import { ref } from "vue";
+import GlassModal from "./GlassModal.vue";
 import { categoryIcons } from "@learnflow/shared-types";
 import type { CategoryInput, LearningCategory } from "@learnflow/shared-types";
 import { icons } from "./icons";
@@ -10,7 +10,7 @@ const props = defineProps<{
   error: string;
 }>();
 const emit = defineEmits<{ close: []; save: [input: CategoryInput] }>();
-const dialog = ref<HTMLDialogElement>();
+
 const original = props.category;
 const name = ref(original?.name ?? "");
 const icon = ref(original?.icon ?? "book");
@@ -19,9 +19,9 @@ const metric = ref(original?.template.metric.name ?? "");
 const unit = ref(original?.template.metric.unit ?? "");
 const kind = ref(original?.template.metric.kind ?? "COUNT");
 const tasks = ref(original?.template.tasks.join("\n") ?? "");
-onMounted(() => dialog.value?.showModal());
+
 function close() {
-  if (!props.saving) dialog.value?.close();
+  if (!props.saving) emit("close");
 }
 function submit() {
   if (props.saving) return;
@@ -41,32 +41,13 @@ function submit() {
 }
 </script>
 <template>
-  <dialog
-    ref="dialog"
-    aria-labelledby="dialog-title"
+  <GlassModal
+    :title="
+      original?.isSystem ? original.name : original ? '编辑类别' : '新建类别'
+    "
+    :busy="saving"
     @close="emit('close')"
-    @cancel="saving && $event.preventDefault()"
   >
-    <header class="dialog-head">
-      <h2 id="dialog-title">
-        {{
-          original?.isSystem
-            ? original.name
-            : original
-              ? "编辑类别"
-              : "新建类别"
-        }}
-      </h2>
-      <button
-        type="button"
-        class="icon-button"
-        aria-label="关闭"
-        :disabled="saving"
-        @click="close"
-      >
-        <X aria-hidden="true" :size="20" />
-      </button>
-    </header>
     <template v-if="original?.isSystem">
       <dl class="template-detail">
         <dt>默认指标</dt>
@@ -147,5 +128,5 @@ function submit() {
         </button>
       </footer>
     </form>
-  </dialog>
+  </GlassModal>
 </template>

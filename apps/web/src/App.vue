@@ -1,22 +1,60 @@
 <script setup lang="ts">
-import CategoryLibrary from "./CategoryLibrary.vue";
-import { HardDrive } from "@lucide/vue";
+import { ref } from "vue";
+import { useRoute } from "vue-router";
+import { House, Library, Timer, Palette, PanelLeft } from "@lucide/vue";
+import ThemeDialog from "./ThemeDialog.vue";
+const route = useRoute();
+const nav = [
+  { path: "/", name: "首页", icon: House },
+  { path: "/projects", name: "项目", icon: Library },
+  { path: "/focus", name: "专注", icon: Timer },
+];
+const settings = ref(false),
+  compact = ref(true);
 </script>
-
 <template>
   <a class="skip" href="#workspace">跳到主要内容</a>
-  <header class="masthead">
-    <div class="container masthead-inner">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        LearnFlow
-      </div>
-      <span class="workspace-label"
-        ><HardDrive :size="16" aria-hidden="true" />私人学习空间</span
-      >
+  <nav class="shell-nav" :class="{ compact }" aria-label="主导航">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span
+      ><span class="brand-name">LearnFlow</span>
     </div>
-  </header>
-  <main id="workspace" class="container" tabindex="-1">
-    <CategoryLibrary />
-  </main>
+    <button
+      class="tablet-toggle"
+      :aria-expanded="!compact"
+      aria-label="展开或收起导航"
+      @click="compact = !compact"
+    >
+      <PanelLeft :size="20" aria-hidden="true" />
+    </button>
+    <RouterLink
+      v-for="item in nav"
+      :key="item.path"
+      :to="item.path"
+      :aria-label="item.name"
+      :class="{
+        current:
+          route.path === item.path ||
+          (item.path === '/projects' && route.name === 'project'),
+      }"
+      :aria-current="
+        item.path === '/projects' && route.name === 'project'
+          ? 'location'
+          : undefined
+      "
+      ><component :is="item.icon" :size="20" aria-hidden="true" /><span
+        class="nav-text"
+        >{{ item.name }}</span
+      ></RouterLink
+    >
+    <button class="appearance" aria-label="外观设置" @click="settings = true">
+      <Palette :size="20" aria-hidden="true" /><span class="nav-text"
+        >外观</span
+      >
+    </button>
+  </nav>
+  <div class="shell-body">
+    <main id="workspace" class="container" tabindex="-1"><RouterView /></main>
+  </div>
+  <ThemeDialog v-if="settings" @close="settings = false" />
 </template>

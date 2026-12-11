@@ -35,7 +35,8 @@ self.addEventListener("fetch", (event) => {
     event.request.mode === "navigate" &&
     url.origin === base.origin &&
     (url.pathname === base.pathname ||
-      url.pathname === base.pathname + "index.html");
+      url.pathname === base.pathname + "index.html" ||
+      /^\/(?:projects(?:\/[^/]+)?|focus)\/?$/.test(url.pathname));
   if (!entry && !urls.has(url.href)) return;
   const key = entry ? new URL("index.html", base).href : url.href;
   event.respondWith(
