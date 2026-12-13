@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { validateBackup, backupTables } from "@learnflow/schemas";
 import { test, expect, type Page } from "@playwright/test";
 import { project } from "../contracts/project-storage";
 import { encodeProject } from "@learnflow/schemas";
@@ -28,18 +30,80 @@ async function fixture(page: Page, version: number) {
           metric: { kind: "COUNT", name: "页数", unit: "页" },
         },
       };
-      const node = {
-        id: crypto.randomUUID(),
+      const base = {
         workspaceId,
         projectId: p.id,
+        createdAt,
+        deletedAt: null,
+        version: "9007199254740993",
+      };
+      const entity = () => ({
+        ...base,
+        id: crypto.randomUUID(),
+        updatedAt: createdAt,
+      });
+      const node = {
+        ...entity(),
+        parentId: null,
         title: "章节",
+        nodeType: "TASK",
+        status: "TODO",
+        description: null,
+        sortOrder: 1,
+        estimatedMinutes: null,
+        weight: "1.001",
+        completionCriteria: {},
+        dueAt: null,
+        completedAt: null,
+      };
+      const metric = {
+        ...entity(),
+        name: "阅读",
+        unit: "页",
+        metricType: "COUNT",
+        aggregation: "SUM",
+        metricRole: "COMPLETION",
+        inputMode: "MANUAL",
+        isPrimary: true,
+        displayConfig: {},
+        targetValue: "999999999999.9901",
       };
       const event = {
+        ...base,
         id: crypto.randomUUID(),
-        workspaceId,
-        projectId: p.id,
-        nodeId: node.id,
+        metricId: metric.id,
         value: "999999999999.9901",
+        operation: "ADD",
+        occurredAt: createdAt,
+        note: null,
+        sourceKey: null,
+      };
+      const end = "2024-03-01T00:00:00.012Z";
+      const session = {
+        ...entity(),
+        nodeId: node.id,
+        startedAt: createdAt,
+        endedAt: end,
+        pausedAt: null,
+        durationSeconds: 1,
+        pausedSeconds: 0,
+        plannedSeconds: null,
+        timerMode: "STOPWATCH",
+        phase: "FOCUS",
+        status: "COMPLETED",
+        intervals: [{ start: createdAt, end }],
+        note: null,
+      };
+      const log = {
+        ...entity(),
+        nodeId: node.id,
+        sessionId: session.id,
+        logDate: "2024-02-29",
+        content: "已读",
+        learnedContent: null,
+        blockers: null,
+        nextStep: null,
+        deletedAt: end,
       };
       const row = (data: { id: string }) => ({
         id: data.id,
@@ -59,7 +123,13 @@ async function fixture(page: Page, version: number) {
         categories: { ...row(category), slug: category.slug },
       };
       if (version === 20)
-        Object.assign(rows, { nodes: row(node), events: row(event) });
+        Object.assign(rows, {
+          nodes: row(node),
+          events: row(event),
+          metrics: row(metric),
+          sessions: row(session),
+          logs: { ...row(log), live: 0 },
+        });
       await new Promise<void>((resolve, reject) => {
         const req = indexedDB.open("learnflow-local", version);
         req.onupgradeneeded = () => {
@@ -177,4 +247,97 @@ test("abort after DDL preserves original schema and rows, then retry", async ({
   expect(await snapshot(next)).toEqual(before);
   await next.getByText("刷新重试").click();
   await expect.poll(() => snapshot(next)).toMatchObject({ version: 30, rows });
+});
+async function download(page: Page) {
+  const file = page.waitForEvent("download");
+  await page.getByText("导出 JSON 备份").click();
+  return readFile(await (await file).path(), "utf8");
+}
+function upload(page: Page, text: string) {
+  return page.getByLabel("选择 JSON 备份").setInputFiles({
+    name: "restore.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(text),
+  });
+}
+test("upgrade, export and restore into an isolated profile with rollback and replay", async ({
+  page,
+  browser,
+}) => {
+  await fixture(page, 20);
+  await page.goto("/projects");
+  await page.getByRole("button", { name: "数据管理" }).click();
+  const text = await download(page);
+  const source = validateBackup(JSON.parse(text));
+  expect(source.data.events[0].version).toBe("9007199254740993");
+  expect(source.data.events[0].value).toBe("999999999999.9901");
+  expect(source.data.logs[0].deletedAt).toBeTruthy();
+  expect(text).not.toContain("deviceId");
+  const dest = await browser.newPage({ viewport: { width: 320, height: 720 } });
+  await dest.goto("/projects");
+  const open = dest.getByRole("button", { name: "数据管理" });
+  await open.click();
+  const before = validateBackup(JSON.parse(await download(dest)));
+  expect(before.workspaceId).not.toBe(source.workspaceId);
+  for (const [bad, reason] of [
+    [text.slice(0, -4), "JSON"],
+    [text.replace('"formatVersion":1', '"formatVersion":2'), "formatVersion"],
+    [
+      text.replace(
+        '"metricId":"' + source.data.metrics[0].id + '"',
+        '"metricId":"' + source.data.nodes[0].id + '"',
+      ),
+      "events.0.metricId",
+    ],
+    [text.replace(source.workspaceId, before.workspaceId), "workspaceId"],
+  ]) {
+    await upload(dest, bad);
+    await expect(dest.getByRole("dialog").getByRole("alert")).toContainText(
+      reason,
+    );
+  }
+  await upload(dest, text);
+  await dest.getByText("取消", { exact: true }).click();
+  expect(validateBackup(JSON.parse(await download(dest))).data).toEqual(
+    before.data,
+  );
+  await upload(dest, text);
+  await dest.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      if (this.name === "logs") {
+        IDBObjectStore.prototype.add = add;
+        throw new DOMException("quota", "QuotaExceededError");
+      }
+      return add.apply(this, args);
+    };
+  });
+  const confirm = dest.getByText("确认恢复");
+  await confirm.click();
+  await expect(dest.getByText(/操作失败/)).toBeVisible();
+  await dest.getByText("取消", { exact: true }).click();
+  expect(validateBackup(JSON.parse(await download(dest))).data).toEqual(
+    before.data,
+  );
+  await upload(dest, text);
+  await confirm.click();
+  await dest.getByText("刷新查看").click();
+  await expect(
+    dest.getByRole("link", { name: "阅读", exact: true }),
+  ).toBeVisible();
+  await open.click();
+  const after = validateBackup(JSON.parse(await download(dest)));
+  for (const key of backupTables)
+    for (const row of source.data[key]) row.workspaceId = before.workspaceId;
+  expect(after.data).toEqual(source.data);
+  expect(after.counts).toEqual(source.counts);
+  await upload(dest, text);
+  await expect(dest.getByText(/无需重复恢复/)).toBeVisible();
+  await dest.getByText("取消", { exact: true }).click();
+  await upload(dest, text.replace('"title":"阅读"', '"title":"冲突"'));
+  await expect(dest.getByText(/无法覆盖/)).toBeVisible();
+  expect(validateBackup(JSON.parse(await download(dest))).data).toEqual(
+    after.data,
+  );
+  await dest.close();
 });

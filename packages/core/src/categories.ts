@@ -44,6 +44,24 @@ const presets: readonly Preset[] = [
   ["interest", "兴趣", "music", "#A45670", "练习次数", "次", "确定本次主题"],
   ["other", "其他", "shapes", "#656D80", "完成数量", "项", "确定学习目标"],
 ];
+export function matchesPreset(category: LearningCategory) {
+  const preset = presets[category.sortOrder];
+  if (!preset) return false;
+  const [slug, name, icon, color, metricName, unit, task] = preset;
+  const { metric, tasks } = category.template;
+  return (
+    category.slug === slug &&
+    category.name === name &&
+    category.icon === icon &&
+    category.color === color &&
+    metric.name === metricName &&
+    metric.unit === unit &&
+    metric.kind === (unit === "分钟" ? "DURATION" : "COUNT") &&
+    tasks.length === 1 &&
+    tasks[0] === task
+  );
+}
+export const presetCount = presets.length;
 export async function seedCategories(
   tx: ProjectTransaction,
   workspaceId: WorkspaceId,
@@ -108,7 +126,7 @@ function validateInput(input: CategoryInput) {
   if (!result.success) throw new CategoryError("invalid-template");
   return result.data;
 }
-function nameKey(name: string) {
+export function nameKey(name: string) {
   return name.normalize("NFKC").toLowerCase();
 }
 async function checkName(

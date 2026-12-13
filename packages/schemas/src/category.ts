@@ -18,7 +18,7 @@ export const categoryInputSchema = z.strictObject({
   icon: z.enum(categoryIcons),
   template: categoryTemplateSchema,
 });
-const categoryDtoSchema = z.strictObject({
+export const categoryDtoSchema = z.strictObject({
   ...entityFields,
   ...categoryInputSchema.shape,
   slug: z.string().min(1).max(80),

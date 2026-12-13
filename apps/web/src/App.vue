@@ -2,7 +2,15 @@
 import { databaseNotice, reloadWorkspace } from "./workspace";
 import { ref } from "vue";
 import { useRoute } from "vue-router";
-import { House, Library, Timer, Palette, PanelLeft } from "@lucide/vue";
+import {
+  Database,
+  House,
+  Library,
+  Timer,
+  Palette,
+  PanelLeft,
+} from "@lucide/vue";
+import BackupDialog from "./BackupDialog.vue";
 import ThemeDialog from "./ThemeDialog.vue";
 const route = useRoute();
 const nav = [
@@ -10,6 +18,7 @@ const nav = [
   { path: "/projects", name: "项目", icon: Library },
   { path: "/focus", name: "专注", icon: Timer },
 ];
+const backup = ref(false);
 const settings = ref(false),
   compact = ref(true);
 </script>
@@ -53,6 +62,11 @@ const settings = ref(false),
         >外观</span
       >
     </button>
+    <button aria-label="数据管理" @click="backup = true">
+      <Database :size="20" aria-hidden="true" /><span class="nav-text"
+        >数据</span
+      >
+    </button>
   </nav>
   <div class="shell-body">
     <main id="workspace" class="container" tabindex="-1">
@@ -65,5 +79,6 @@ const settings = ref(false),
       ></RouterView>
     </main>
   </div>
+  <BackupDialog v-if="backup" @close="backup = false" />
   <ThemeDialog v-if="settings" @close="settings = false" />
 </template>

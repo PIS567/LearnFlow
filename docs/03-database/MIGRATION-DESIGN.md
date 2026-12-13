@@ -104,3 +104,10 @@ V0.1 的 Dexie 升级在 versionchange 事务中完成，遇到仍打开的旧�
 - 空库直接创建 Dexie v3。已发布 v1 的 installation、projects、categories 保持原行及索引。中间版本 v2 增加 nodes、metrics、events、sessions、logs，按 id 存储，沿用 workspaceId、live、data 包装。v2 是测试迁移阶梯，未单独发布。
 - v1 → v3 或 v2 → v3 在一次 versionchange 中完成，v3 为五表增加空间与 data.projectId 复合索引。无项目的独立会话和日志用空间索引读取。Dexie 版本对应原生 10、20、30。v3 重开跳过升级，种子仍幂等。后续只追加版本并冻结旧样本。
 - 旧页收到 versionchange 关闭连接，阻塞时关闭其他页自动继续。中断回滚到原版，不删除数据库。检查空间、更新旧页面后刷新，仍失败请记录浏览器版本和提示，保留原浏览器配置。
+
+## JSON 备份 v1 · PRD-FR-011、012
+
+- UTF-8，顶层为 formatVersion（数字 1）、workspaceId、exportedAt、counts 和 data。后两者分别为每表行数与行数组，键为 categories、projects、nodes、metrics、events、sessions、logs。包含归档与墓碑。[严格 DTO 和关系校验](../../packages/schemas/src/backup.ts)为字段契约。
+- 保留业务 UUID 与项目创建者历史引用。版本为正 BIGINT 字符串，指标值和权重为十进制字符串，日期 YYYY-MM-DD，UTC 时刻精确到毫秒，时长为整秒。排除安装身份、设备、外观偏好、缓存、凭据、同步游标与重试状态。文件明文，不提供签名或真实性证明。
+- 导入先验证单一来源空间、字段、数量、UUID、类别模板、父链及深度、项目归属、指标事件、计时区间和日志上下文。全部映射到目标 workspaceId，保持目标 installation。按 ID 排序后相同内容无操作。目标仅有初始模板时，可经确认用来源类别替换模板，保持原类别 ID。存在自定义类别或其他业务行（含墓碑）则拒绝。并发确认在同一读写事务内复查目标并一次写入，异常回滚。
+- 未来增加表或修改内置模板时保留 v1 样本及读取规则，先转换再校验和预览，写出新格式时递增 formatVersion。未知版本保留原件，使用相应版本应用读取。

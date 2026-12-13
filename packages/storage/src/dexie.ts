@@ -1,3 +1,5 @@
+import { backupTables, type Backup } from "@learnflow/schemas";
+import type { BackupStorage } from "./index";
 import Dexie, { type Table, type Transaction } from "dexie";
 import {
   entityIdSchema,
@@ -49,7 +51,7 @@ function repositories(tx: Transaction, space: WorkspaceId) {
     indexedRows<CategoryRow>(tx.table("categories")),
   );
 }
-export class DexieStorage implements ProjectStorage {
+export class DexieStorage implements ProjectStorage, BackupStorage {
   private readonly db: Dexie;
   constructor(
     name = "learnflow-local",
@@ -135,6 +137,51 @@ export class DexieStorage implements ProjectStorage {
     return this.db.transaction("rw", ["projects", "categories"], (tx) =>
       Dexie.waitFor(work(repositories(tx, space))),
     );
+  }
+  private async readSnapshot(tx: Transaction, space: WorkspaceId) {
+    const data = {} as Backup["data"];
+    for (const key of backupTables) {
+      const rows = await tx.table(key).toArray();
+      data[key] = rows.map((row) => {
+        if (
+          row.workspaceId !== space ||
+          row.data.workspaceId !== space ||
+          row.id !== row.data.id ||
+          row.live !== Number(row.data.deletedAt === null) ||
+          (key === "categories" && row.slug !== row.data.slug)
+        )
+          throw new StorageError("conflict");
+        return row.data;
+      });
+    }
+    return data;
+  }
+  snapshot(space: WorkspaceId) {
+    return this.db.transaction("r", backupTables, (tx) =>
+      this.readSnapshot(tx, space),
+    );
+  }
+  restore(
+    space: WorkspaceId,
+    prepare: Parameters<BackupStorage["restore"]>[1],
+  ) {
+    return this.db.transaction("rw", backupTables, async (tx) => {
+      const data = prepare(await this.readSnapshot(tx, space));
+      if (!data) return;
+      // Only the preinstalled templates may be replaced. All other stores are insert-only.
+      await tx.table("categories").clear();
+      for (const key of backupTables) {
+        await tx.table(key).bulkAdd(
+          data[key].map((row) => ({
+            id: row.id,
+            workspaceId: space,
+            live: Number(row.deletedAt === null),
+            data: row,
+            ...("slug" in row ? { slug: row.slug } : {}),
+          })),
+        );
+      }
+    });
   }
   close() {
     this.db.close();
