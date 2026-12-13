@@ -98,3 +98,9 @@ V0.1 的 Dexie 升级在 versionchange 事务中完成，遇到仍打开的旧�
 | 失败中止 | 停止新写/切读，与迁移历史和数据库目录比对实际完成步骤。可兼容变更回滚应用版本，保留新列；部分数据回填从检查点重试。破坏性错误优先将备份恢复到独立库并比对故障后的有效写入，再决定前滚或受控切回。禁止用 reset 修复共享库。 |
 
 **本次校验**：Prisma CLI 7.10.1 已执行 `prisma format --schema prisma/schema.prisma` 和 `prisma validate --schema prisma/schema.prisma`，15 个模型的 Schema 校验通过。此交付未连接真实数据库；自定义约束落库、历史数据回填、并发和恢复演练留待 V0.5 的临时 PostgreSQL 验收。[Prisma CLI 参考](https://www.prisma.io/docs/orm/v7/reference/prisma-cli-reference)
+
+## L002 · 本机升级矩阵
+
+- 空库直接创建 Dexie v3。已发布 v1 的 installation、projects、categories 保持原行及索引。中间版本 v2 增加 nodes、metrics、events、sessions、logs，按 id 存储，沿用 workspaceId、live、data 包装。v2 是测试迁移阶梯，未单独发布。
+- v1 → v3 或 v2 → v3 在一次 versionchange 中完成，v3 为五表增加空间与 data.projectId 复合索引。无项目的独立会话和日志用空间索引读取。Dexie 版本对应原生 10、20、30。v3 重开跳过升级，种子仍幂等。后续只追加版本并冻结旧样本。
+- 旧页收到 versionchange 关闭连接，阻塞时关闭其他页自动继续。中断回滚到原版，不删除数据库。检查空间、更新旧页面后刷新，仍失败请记录浏览器版本和提示，保留原浏览器配置。

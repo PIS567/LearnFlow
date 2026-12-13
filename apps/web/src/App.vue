@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { databaseNotice, reloadWorkspace } from "./workspace";
 import { ref } from "vue";
 import { useRoute } from "vue-router";
 import { House, Library, Timer, Palette, PanelLeft } from "@lucide/vue";
@@ -55,6 +56,9 @@ const settings = ref(false),
   </nav>
   <div class="shell-body">
     <main id="workspace" class="container" tabindex="-1">
+      <div v-if="databaseNotice" role="alert">
+        {{ databaseNotice }} <button @click="reloadWorkspace">刷新重试</button>
+      </div>
       <RouterView v-slot="{ Component }"
         ><KeepAlive include="ProjectsPage"
           ><component :is="Component" /></KeepAlive

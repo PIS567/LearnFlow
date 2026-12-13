@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import {
   CategoryService,
   ProjectService,
@@ -10,7 +11,18 @@ const environment = {
   newId,
   now: () => utcInstantSchema.parse(new Date().toISOString()),
 };
-const storage = new DexieStorage();
+export const databaseNotice = ref("");
+export const reloadWorkspace = () => location.reload();
+const storage = new DexieStorage(undefined, (state) => {
+  databaseNotice.value = {
+    ready: "",
+    blocked:
+      "本机数据库升级正在等待。请关闭其他 LearnFlow 标签页，升级将自动继续。",
+    failed:
+      "无法打开或升级本机数据库。请关闭其他标签页并检查可用空间，再刷新重试。请勿清除网站数据。",
+    outdated: "其他页面正在更新数据库，请刷新后继续。",
+  }[state];
+});
 export async function openWorkspace() {
   const identity = await storage.initialize((tx, local) =>
     seedCategories(tx, local.workspaceId, environment),

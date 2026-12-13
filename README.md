@@ -6,6 +6,8 @@ LearnFlow 帮助个人和家庭成员记录各自的学习进度。一页书、�
 
 验证离线时，先在线打开生产预览，等页面受根作用域 Service Worker 控制，再关闭所有页面、断网并从同一源直接打开 `/projects`。任务树和指标详情由 DEV-016 交付。详见[路线图](docs/05-development/DEVELOPMENT-ROADMAP.md)。
 
+**本机升级**　旧版数据库自动升级到 v3。若提示等待，请关闭同一地址下的其他 LearnFlow 页面。失败时保留网站数据，检查磁盘空间后刷新重试。
+
 ## 本地运行
 
 安装 Node.js **26.13.1**，在 GitHub 仓库的 **Code** 菜单复制克隆地址，执行 `git clone <仓库地址>`，进入克隆目录，再运行以下命令。Windows、macOS 与 Linux 使用相同的 pnpm 脚本。

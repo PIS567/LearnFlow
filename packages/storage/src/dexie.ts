@@ -51,20 +51,59 @@ function repositories(tx: Transaction, space: WorkspaceId) {
 }
 export class DexieStorage implements ProjectStorage {
   private readonly db: Dexie;
-  constructor(name = "learnflow-local") {
+  constructor(
+    name = "learnflow-local",
+    notify: (
+      state: "blocked" | "failed" | "outdated" | "ready",
+    ) => void = () => {},
+  ) {
     this.db = new Dexie(name);
+    this.notify = notify;
+    this.db.on("blocked", () => notify("blocked"));
+    this.db.on("versionchange", () => {
+      this.db.close();
+      notify("outdated");
+    });
     this.db.version(1).stores({
       installation: "slot",
       projects: "id,[workspaceId+live]",
       categories: "id,[workspaceId+live],&[workspaceId+slug]",
     });
+    const entities = ["nodes", "metrics", "events", "sessions", "logs"];
+    this.db
+      .version(2)
+      .stores(
+        Object.fromEntries(
+          entities.map((name) => [name, "id,[workspaceId+live]"]),
+        ),
+      );
+    this.db
+      .version(3)
+      .stores(
+        Object.fromEntries(
+          entities.map((name) => [
+            name,
+            "id,[workspaceId+live],[workspaceId+data.projectId]",
+          ]),
+        ),
+      );
   }
-  initialize(
+  private readonly notify;
+  async initialize(
     seed: (
       tx: ProjectTransaction,
       identity: PersonalWorkspace,
     ) => Promise<void>,
   ): Promise<PersonalWorkspace> {
+    if (!this.db.isOpen()) {
+      try {
+        await this.db.open();
+        this.notify("ready");
+      } catch (error) {
+        this.notify("failed");
+        throw error;
+      }
+    }
     return this.db.transaction("rw", this.db.tables, async (tx) => {
       const installation = tx.table<Installation, string>("installation");
       let row = await installation.get("local");
