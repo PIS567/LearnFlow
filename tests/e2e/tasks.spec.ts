@@ -18,7 +18,9 @@ async function open(page: Page) {
 async function menu(page: Page, name: string, op: string) {
   const task = row(page, name);
   const action = task.getByRole("button", { name: op, exact: true });
-  if (!(await action.isVisible())) await task.getByText("详情与操作").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const expanded = await task.locator("details").getAttribute("open");
+  if (expanded === null) await task.getByText("详情与操作").click();
   await action.click();
 }
 async function add(page: Page, name: string, parent?: string) {
@@ -175,6 +177,7 @@ test("move by keyboard, edit, delete and restore execution history in a clean pr
   await page.getByLabel("预计分钟").fill("15");
   await page.getByLabel("截止时间").fill("2027-04-19T11:30");
   await button(page, "保存任务").click();
+  await expect(row(page, "练习")).toBeFocused();
   await menu(page, "练习", "移动");
   await page.getByLabel("移到").selectOption({ label: "章节 下" });
   await button(page, "移动任务").press("Enter");
