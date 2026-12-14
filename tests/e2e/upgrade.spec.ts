@@ -122,7 +122,7 @@ async function fixture(page: Page, version: number) {
         projects: row(p),
         categories: { ...row(category), slug: category.slug },
       };
-      if (version === 20)
+      if (version >= 20)
         Object.assign(rows, {
           nodes: row(node),
           events: row(event),
@@ -137,7 +137,7 @@ async function fixture(page: Page, version: number) {
             "installation",
             "categories",
             "projects",
-            ...(version === 20
+            ...(version >= 20
               ? ["nodes", "events", "metrics", "sessions", "logs"]
               : []),
           ]) {
@@ -150,6 +150,14 @@ async function fixture(page: Page, version: number) {
               store.createIndex("[workspaceId+slug]", ["workspaceId", "slug"], {
                 unique: true,
               });
+            if (
+              version === 30 &&
+              ["nodes", "events", "metrics", "sessions", "logs"].includes(name)
+            )
+              store.createIndex("[workspaceId+data.projectId]", [
+                "workspaceId",
+                "data.projectId",
+              ]);
             if (rows[name]) store.add(rows[name]);
           }
         };
@@ -201,7 +209,7 @@ async function snapshot(page: Page) {
       }),
   );
 }
-for (const version of [10, 20])
+for (const version of [10, 20, 30])
   test(
     "blocked upgrade and reopen from " + version,
     async ({ page, context }) => {
@@ -215,7 +223,7 @@ for (const version of [10, 20])
         next.getByText("阅读", { exact: true }).first(),
       ).toBeVisible();
       const upgraded = await snapshot(next);
-      expect(upgraded).toMatchObject({ version: 30, rows });
+      expect(upgraded).toMatchObject({ version: 40, rows });
       await next.reload();
       await expect(
         next.getByText("阅读", { exact: true }).first(),
@@ -223,31 +231,38 @@ for (const version of [10, 20])
       expect(await snapshot(next)).toEqual(upgraded);
     },
   );
-test("abort after DDL preserves original schema and rows, then retry", async ({
-  page,
-  context,
-}) => {
-  const rows = await fixture(page, 10);
-  const before = await snapshot(page);
-  await page.close();
-  const next = await context.newPage();
-  await next.addInitScript(() => {
-    const create = IDBDatabase.prototype.createObjectStore;
-    IDBDatabase.prototype.createObjectStore = function (...args) {
-      const store = create.apply(this, args);
-      if (store.name === "events" && !sessionStorage.failed) {
-        sessionStorage.failed = "1";
-        store.transaction.abort();
-      }
-      return store;
-    };
-  });
-  await next.goto("/");
-  await expect(next.getByText(/无法打开或升级/)).toBeVisible();
-  expect(await snapshot(next)).toEqual(before);
-  await next.getByText("刷新重试").click();
-  await expect.poll(() => snapshot(next)).toMatchObject({ version: 30, rows });
-});
+for (const from of [10, 30])
+  test(
+    "abort after DDL preserves original schema and rows, then retry from " +
+      from,
+    async ({ page, context }) => {
+      const rows = await fixture(page, from);
+      const before = await snapshot(page);
+      await page.close();
+      const next = await context.newPage();
+      await next.addInitScript((from) => {
+        const create = IDBDatabase.prototype.createObjectStore;
+        IDBDatabase.prototype.createObjectStore = function (...args) {
+          const store = create.apply(this, args);
+          if (
+            store.name === (from === 10 ? "events" : "occurrences") &&
+            !sessionStorage.failed
+          ) {
+            sessionStorage.failed = "1";
+            store.transaction.abort();
+          }
+          return store;
+        };
+      }, from);
+      await next.goto("/");
+      await expect(next.getByText(/无法打开或升级/)).toBeVisible();
+      expect(await snapshot(next)).toEqual(before);
+      await next.getByText("刷新重试").click();
+      await expect
+        .poll(() => snapshot(next))
+        .toMatchObject({ version: 40, rows });
+    },
+  );
 async function download(page: Page) {
   const file = page.waitForEvent("download");
   await page.getByText("导出 JSON 备份").click();
@@ -281,7 +296,7 @@ test("upgrade, export and restore into an isolated profile with rollback and rep
   expect(before.workspaceId).not.toBe(source.workspaceId);
   for (const [bad, reason] of [
     [text.slice(0, -4), "JSON"],
-    [text.replace('"formatVersion":1', '"formatVersion":2'), "formatVersion"],
+    [text.replace('"formatVersion":2', '"formatVersion":99'), "formatVersion"],
     [
       text.replace(
         '"metricId":"' + source.data.metrics[0].id + '"',

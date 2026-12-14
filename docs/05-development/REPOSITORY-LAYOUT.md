@@ -33,7 +33,7 @@ LearnFlow/
 │   ├── schema.prisma                 云端 PostgreSQL 目标模型
 │   └── migrations/                   V0.5 经评审的版本化迁移
 ├── docs/
-│   ├── 00-product/PRD.md             产品建议、首期取舍与 FR
+│   ├── 00-product/{PRD,PRODUCT-DECISIONS}.md    产品决策、首期取舍与 FR
 │   ├── 01-design/
 │   │   ├── DESIGN-SYSTEM.md
 │   │   ├── PAGE-SPECIFICATIONS.md
@@ -44,6 +44,7 @@ LearnFlow/
 │   ├── 05-development/
 │   │   ├── REPOSITORY-LAYOUT.md
 │   │   ├── DEVELOPMENT-ROADMAP.md
+│   │   ├── DEV-012-PLAN.md           统一学习任务与五层树
 │   │   └── issues/DEV-xxx.md          一项一份，可复制到 GitHub
 │   ├── 06-testing/TEST-PLAN.md
 │   ├── 07-deployment/README.md

@@ -21,6 +21,7 @@ async function setup() {
     categories,
     projects: [],
     nodes: [],
+    occurrences: [],
     metrics: [],
     events: [],
     sessions: [],
@@ -95,6 +96,12 @@ it("checks the entire ancestor path for cycles and excessive depth", async () =>
       title: "任务",
       description: null,
       status: "TODO",
+      executionMode: "ONCE",
+      leafMode: "MANUAL",
+      completionMode: "MANUAL",
+      priority: 0,
+      archivedAt: null,
+      legacyCompletedAt: null,
       sortOrder: 0,
       estimatedMinutes: null,
       weight: "1",
@@ -102,10 +109,152 @@ it("checks the entire ancestor path for cycles and excessive depth", async () =>
       dueAt: null,
       completedAt: null,
     });
+    if (i > 0) nodes[i - 1].completionMode = "PARENT_CONFIRMATION";
     backup.counts.nodes++;
     if (i < 5) expect(validateBackup(backup).data.nodes).toHaveLength(i + 1);
   }
   expect(() => validateBackup(backup)).toThrow("nodes.5.parentId");
   nodes[0].parentId = nodes[1].id;
   expect(() => validateBackup(backup)).toThrow("nodes.0.parentId");
+});
+
+it("imports strict v1 rows, preserves unknown historical status and exports a replayable v2", async () => {
+  const { backup, service, row } = await setup();
+  const parent = {
+    id: newId(),
+    workspaceId: space,
+    projectId: row.id,
+    version: "1",
+    createdAt: now(),
+    updatedAt: now(),
+    deletedAt: null,
+    parentId: null,
+    nodeType: "STAGE",
+    title: "旧阶段",
+    description: null,
+    status: "DONE",
+    completedAt: now(),
+    estimatedMinutes: null,
+    weight: "1.001",
+    sortOrder: 0,
+    dueAt: null,
+    completionCriteria: { custom: "原标准" },
+  };
+  const child = {
+    ...parent,
+    id: newId(),
+    parentId: parent.id,
+    status: "TODO",
+    completedAt: null,
+  };
+  const old = {
+    ...backup,
+    formatVersion: 1,
+    counts: { ...backup.counts, nodes: 2 },
+    data: { ...backup.data, nodes: [parent, child] },
+  };
+  Reflect.deleteProperty(old.counts, "occurrences");
+  Reflect.deleteProperty(old.data, "occurrences");
+  const allDone = validateBackup({
+    ...old,
+    data: {
+      ...old.data,
+      nodes: [parent, { ...child, status: "DONE", completedAt: now() }],
+    },
+  });
+  expect(allDone.data.nodes[0]).toMatchObject({
+    status: "AWAITING_CONFIRMATION",
+    completedAt: null,
+    legacyCompletedAt: now(),
+  });
+  const plan = await service.preview(JSON.stringify(old));
+  expect(plan.counts.occurrences).toBe(0);
+  await plan.confirm();
+  const normalized = validateBackup(JSON.parse(await service.exportJson()));
+  expect(normalized.formatVersion).toBe(2);
+  expect(normalized.data.nodes.find((t) => t.id === parent.id)).toMatchObject({
+    legacyCompletedAt: now(),
+    completedAt: null,
+    status: "IN_PROGRESS",
+    completionMode: "PARENT_CONFIRMATION",
+    weight: "1.001",
+    completionCriteria: parent.completionCriteria,
+  });
+  expect((await service.preview(JSON.stringify(old))).duplicate).toBe(true);
+  expect(() =>
+    validateBackup({
+      ...old,
+      data: { ...old.data, nodes: [{ ...parent, priority: 2 }, child] },
+    }),
+  ).toThrow("旧版字段");
+  const nodes = normalized.data.nodes;
+  const task = nodes.find((t) => t.id === parent.id)!;
+  task.executionMode = "RECURRING";
+  task.status = "TODO";
+  expect(() => validateBackup(normalized)).toThrow("叶子");
+  task.executionMode = "ONCE";
+  task.status = "AWAITING_CONFIRMATION";
+  expect(() => validateBackup(normalized)).toThrow("父任务状态");
+});
+it("validates execution history and restores stable IDs with multiple completion rounds", async () => {
+  const { backup, row, service } = await setup();
+  const task = {
+    id: newId(),
+    workspaceId: space,
+    projectId: row.id,
+    version: "5",
+    createdAt: now(),
+    updatedAt: now(),
+    deletedAt: null,
+    parentId: null,
+    nodeType: "TASK",
+    title: "练习",
+    description: null,
+    status: "DONE",
+    completedAt: now(),
+    estimatedMinutes: null,
+    weight: "1",
+    sortOrder: 0,
+    dueAt: null,
+    completionCriteria: {},
+    priority: 1,
+    legacyCompletedAt: null,
+    archivedAt: null,
+    completionMode: "MANUAL",
+    leafMode: "MANUAL",
+    executionMode: "ONCE",
+  } as const;
+  const round = {
+    completedAt: now(),
+    previous: "TODO",
+    mode: "MANUAL",
+  } as const;
+  const occurrence = {
+    id: newId(),
+    workspaceId: space,
+    projectId: row.id,
+    taskId: task.id,
+    version: "3",
+    createdAt: now(),
+    updatedAt: now(),
+    deletedAt: null,
+    ruleVersion: null,
+    periodStart: null,
+    history: [
+      { ...round, reopenedAt: now() },
+      { ...round, reopenedAt: null },
+    ],
+  };
+  backup.data.nodes.push(task);
+  backup.data.occurrences.push(occurrence);
+  backup.counts.occurrences = backup.counts.nodes = 1;
+  await (await service.preview(JSON.stringify(backup))).confirm();
+  expect(
+    validateBackup(JSON.parse(await service.exportJson())).data.occurrences,
+  ).toEqual([occurrence]);
+  occurrence.taskId = newId();
+  expect(() => validateBackup(backup)).toThrow("occurrences.0.taskId");
+  occurrence.taskId = task.id;
+  occurrence.history[0].reopenedAt = null;
+  expect(() => validateBackup(backup)).toThrow("occurrences.0");
 });

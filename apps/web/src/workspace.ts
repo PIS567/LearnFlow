@@ -1,6 +1,7 @@
 import { ref } from "vue";
 import {
   BackupService,
+  TaskService,
   CategoryService,
   ProjectService,
   seedCategories,
@@ -29,6 +30,7 @@ export async function openWorkspace() {
     seedCategories(tx, local.workspaceId, environment),
   );
   return {
+    tasks: new TaskService(storage, identity.workspaceId, environment),
     backup: new BackupService(storage, identity.workspaceId, environment.now),
     categories: new CategoryService(storage, identity.workspaceId, environment),
     projects: new ProjectService(storage, identity, environment.now),

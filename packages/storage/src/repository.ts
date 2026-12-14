@@ -6,6 +6,14 @@ import type {
   LearningCategory,
 } from "@learnflow/shared-types";
 import {
+  decodeTask,
+  decodeOccurrence,
+  taskDtoSchema,
+  occurrenceDtoSchema,
+  type TaskOccurrence,
+  type LearningTask,
+  type TaskDto,
+  type OccurrenceDto,
   decodeProject,
   encodeProject,
   decodeCategory,
@@ -18,7 +26,15 @@ export interface Repository<T extends WorkspaceEntity> {
   list(): Promise<T[]>;
   put(entity: T, expectedVersion: bigint | null): Promise<void>;
 }
+interface TreeRepository<T extends WorkspaceEntity> extends Pick<
+  Repository<T>,
+  "put"
+> {
+  includingHidden(projectId: EntityId): Promise<T[]>;
+}
 export interface ProjectTransaction {
+  tasks: TreeRepository<LearningTask>;
+  occurrences: TreeRepository<TaskOccurrence>;
   projects: Repository<LearningProject>;
   categories: Repository<LearningCategory>;
 }
@@ -44,6 +60,17 @@ export interface ProjectRow extends StoredRow {
 export interface CategoryRow extends StoredRow {
   data: CategoryDto;
   slug: string;
+}
+export interface TaskRow extends StoredRow {
+  data: TaskDto;
+}
+export interface OccurrenceRow extends StoredRow {
+  data: OccurrenceDto;
+}
+export interface TreeRows<
+  Row extends TaskRow | OccurrenceRow,
+> extends RowAccess<Row> {
+  inProject(space: WorkspaceId, projectId: EntityId): Promise<Row[]>;
 }
 export interface RowAccess<Row extends StoredRow> {
   find(id: EntityId): Promise<Row | undefined>;
@@ -89,19 +116,74 @@ function scopedRepository<T extends WorkspaceEntity, Row extends StoredRow>(
     },
   };
 }
-function keys(dto: ProjectDto | CategoryDto): StoredRow {
+function keys(
+  dto: ProjectDto | CategoryDto | TaskDto | OccurrenceDto,
+): StoredRow {
   return {
     id: dto.id,
     workspaceId: dto.workspaceId,
     live: dto.deletedAt === null ? 1 : 0,
   };
 }
+function treeRepository<
+  T extends WorkspaceEntity,
+  R extends TaskRow | OccurrenceRow,
+>(
+  space: WorkspaceId,
+  rows: TreeRows<R>,
+  encode: (value: T) => R,
+  decode: (row: R) => T,
+): TreeRepository<T> {
+  return {
+    put: scopedRepository(space, rows, encode, decode).put,
+    async includingHidden(projectId) {
+      const result = await rows.inProject(space, projectId);
+      return result.map((row) => {
+        if (
+          row.workspaceId !== space ||
+          row.data.workspaceId !== space ||
+          row.id !== row.data.id ||
+          row.data.projectId !== projectId ||
+          row.live !== Number(!row.data.deletedAt)
+        )
+          throw new StorageError("conflict");
+        return decode(row);
+      });
+    },
+  };
+}
 export function createRepositories(
   space: WorkspaceId,
   projects: RowAccess<ProjectRow>,
   categories: RowAccess<CategoryRow>,
+  tasks: TreeRows<TaskRow>,
+  occurrences: TreeRows<OccurrenceRow>,
 ): ProjectTransaction {
   return {
+    tasks: treeRepository<LearningTask, TaskRow>(
+      space,
+      tasks,
+      (t) => {
+        const data = taskDtoSchema.parse({
+          ...t,
+          version: t.version.toString(),
+        });
+        return { ...keys(data), data };
+      },
+      (r) => decodeTask(r.data),
+    ),
+    occurrences: treeRepository<TaskOccurrence, OccurrenceRow>(
+      space,
+      occurrences,
+      (o) => {
+        const data = occurrenceDtoSchema.parse({
+          ...o,
+          version: o.version.toString(),
+        });
+        return { ...keys(data), data };
+      },
+      (r) => decodeOccurrence(r.data),
+    ),
     projects: scopedRepository(
       space,
       projects,

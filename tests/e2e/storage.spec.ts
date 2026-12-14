@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto(testUrl);
   await page.waitForFunction(() => !!window.storageChecks);
 });
-test("Dexie satisfies the same project contract as memory", async ({
+test("Dexie satisfies the same project and task contracts as memory", async ({
   page,
 }) => {
   await page.evaluate(() => window.storageChecks.contract());

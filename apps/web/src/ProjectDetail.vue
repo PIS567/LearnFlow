@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TaskTree from "./TaskTree.vue";
 import { ref, shallowRef, watch } from "vue";
 import type {
   LearningProject,
@@ -76,4 +77,9 @@ watch(() => props.id, load, { immediate: true });
       </dl></template
     >
   </section>
+  <TaskTree
+    v-if="state === 'ready' && project"
+    :key="project.id"
+    :project-id="project.id"
+  />
 </template>

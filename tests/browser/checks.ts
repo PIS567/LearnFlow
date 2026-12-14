@@ -1,3 +1,4 @@
+import { taskStorageCases } from "../contracts/task-storage";
 import { DexieStorage } from "@learnflow/storage/dexie";
 import { ProjectService, seedCategories } from "@learnflow/core";
 import { entityIdSchema, utcInstantSchema } from "@learnflow/schemas";
@@ -49,7 +50,10 @@ const checks = {
     }
   },
   async contract() {
-    for (const [name, verify] of Object.entries(projectStorageCases)) {
+    for (const [name, verify] of Object.entries({
+      ...projectStorageCases,
+      ...taskStorageCases,
+    })) {
       const db = new DexieStorage(crypto.randomUUID());
       try {
         await verify(db);

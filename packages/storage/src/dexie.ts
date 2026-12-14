@@ -2,6 +2,8 @@ import { backupTables, type Backup } from "@learnflow/schemas";
 import type { BackupStorage } from "./index";
 import Dexie, { type Table, type Transaction } from "dexie";
 import {
+  legacyNode,
+  upgradeTasks,
   entityIdSchema,
   utcInstantSchema,
   workspaceIdSchema,
@@ -20,6 +22,9 @@ import type {
   ProjectTransaction,
   RowAccess,
   StoredRow,
+  TaskRow,
+  OccurrenceRow,
+  TreeRows,
 } from "./repository";
 
 interface Installation extends PersonalWorkspace {
@@ -44,11 +49,22 @@ function indexedRows<Row extends StoredRow>(
     },
   };
 }
+function treeRows<R extends TaskRow | OccurrenceRow>(
+  table: Table<R, EntityId>,
+): TreeRows<R> {
+  return {
+    ...indexedRows(table),
+    inProject: (space, id) =>
+      table.where("[workspaceId+data.projectId]").equals([space, id]).toArray(),
+  };
+}
 function repositories(tx: Transaction, space: WorkspaceId) {
   return createRepositories(
     space,
     indexedRows<ProjectRow>(tx.table("projects")),
     indexedRows<CategoryRow>(tx.table("categories")),
+    treeRows<TaskRow>(tx.table("nodes")),
+    treeRows<OccurrenceRow>(tx.table("occurrences")),
   );
 }
 export class DexieStorage implements ProjectStorage, BackupStorage {
@@ -89,6 +105,17 @@ export class DexieStorage implements ProjectStorage, BackupStorage {
           ]),
         ),
       );
+    this.db
+      .version(4)
+      .stores({
+        occurrences: "id,[workspaceId+live],[workspaceId+data.projectId]",
+      })
+      .upgrade(async (tx) => {
+        const table = tx.table("nodes");
+        const rows = await table.toArray();
+        const tasks = upgradeTasks(rows.map((r) => legacyNode.parse(r.data)));
+        await table.bulkPut(rows.map((r, i) => ({ ...r, data: tasks[i] })));
+      });
   }
   private readonly notify;
   async initialize(
@@ -134,8 +161,10 @@ export class DexieStorage implements ProjectStorage, BackupStorage {
     space: WorkspaceId,
     work: (tx: ProjectTransaction) => Promise<T>,
   ): Promise<T> {
-    return this.db.transaction("rw", ["projects", "categories"], (tx) =>
-      Dexie.waitFor(work(repositories(tx, space))),
+    return this.db.transaction(
+      "rw",
+      ["projects", "categories", "nodes", "occurrences"],
+      (tx) => Dexie.waitFor(work(repositories(tx, space))),
     );
   }
   private async readSnapshot(tx: Transaction, space: WorkspaceId) {

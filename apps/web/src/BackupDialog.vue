@@ -13,6 +13,7 @@ const labels = {
   categories: "类别",
   projects: "项目",
   nodes: "节点",
+  occurrences: "任务执行",
   metrics: "指标",
   events: "事件",
   sessions: "计时",

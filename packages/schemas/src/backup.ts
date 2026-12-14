@@ -19,23 +19,13 @@ const context = {
 };
 const note = z.string().nullable();
 const config = z.record(z.string(), z.json());
-const node = z.strictObject({
-  ...projectFields,
-  parentId: id.nullable(),
-  nodeType: z.enum(["STAGE", "TASK", "MILESTONE"]),
-  title: z.string().trim().min(1).max(200),
-  description: note,
-  status: z.enum(["TODO", "IN_PROGRESS", "DONE"]),
-  sortOrder: z.int32(),
-  estimatedMinutes: z.int32().nonnegative().nullable(),
-  weight: z
-    .string()
-    .regex(/^(0|[1-9]\d{0,4})(\.\d{1,3})?$/)
-    .refine((v) => /[1-9]/.test(v)),
-  completionCriteria: config,
-  dueAt: time.nullable(),
-  completedAt: time.nullable(),
-});
+import {
+  legacyNode,
+  taskDtoSchema,
+  occurrenceDtoSchema,
+  upgradeTasks,
+  indexTasks,
+} from "./task";
 const metric = z.strictObject({
   ...projectFields,
   name: z.string().trim().min(1).max(100),
@@ -133,22 +123,31 @@ const log = z.strictObject({
   blockers: note,
   nextStep: note,
 });
-const tables = z.strictObject({
+const oldTables = z.strictObject({
   categories: z.array(categoryDtoSchema),
   projects: z.array(projectDtoSchema),
-  nodes: z.array(node),
+  nodes: z.array(legacyNode),
   metrics: z.array(metric),
   events: z.array(event),
   sessions: z.array(session),
   logs: z.array(log),
 });
+const tables = oldTables.extend({
+  nodes: z.array(taskDtoSchema),
+  occurrences: z.array(occurrenceDtoSchema),
+});
 export const backupTables = tables.keyof().options;
 const schema = z.strictObject({
-  formatVersion: z.literal(1),
+  formatVersion: z.literal(2),
   workspaceId: workspaceIdSchema,
   exportedAt: time,
   counts: z.record(tables.keyof(), z.int().nonnegative()),
   data: tables,
+});
+const legacy = schema.extend({
+  formatVersion: z.literal(1),
+  data: oldTables,
+  counts: z.record(oldTables.keyof(), z.int().nonnegative()),
 });
 export type Backup = z.output<typeof schema>;
 export class BackupError extends Error {}
@@ -164,11 +163,35 @@ export function validateBackup(input: unknown): Backup {
     input &&
     typeof input === "object" &&
     "formatVersion" in input &&
-    input.formatVersion !== 1
+    input.formatVersion !== 1 &&
+    input.formatVersion !== 2
   )
     throw new BackupError(
-      "formatVersion：当前仅支持 v1，请保留原件并使用支持该版本的应用。",
+      "formatVersion：当前支持 v1 和 v2，请保留原件并使用支持该版本的应用。",
     );
+  if (
+    input &&
+    typeof input === "object" &&
+    "formatVersion" in input &&
+    input.formatVersion === 1
+  ) {
+    const old = legacy.safeParse(input);
+    if (!old.success)
+      throw new BackupError(
+        old.error.issues[0].path.join(".") + "：旧版字段错误",
+      );
+    const b = old.data;
+    try {
+      input = {
+        ...b,
+        formatVersion: 2,
+        data: { ...b.data, nodes: upgradeTasks(b.data.nodes), occurrences: [] },
+        counts: { ...b.counts, occurrences: 0 },
+      };
+    } catch (e) {
+      throw new BackupError(String(e));
+    }
+  }
   const result = schema.safeParse(input);
   if (!result.success) {
     const issue = result.error.issues[0];
@@ -226,15 +249,63 @@ export function validateBackup(input: unknown): Backup {
       path + ".completedAt",
       "完成状态不一致",
     );
-    let parent = n.parentId,
-      depth = 1;
-    while (parent) {
-      const row = nodes.get(parent);
-      requireValid(row?.projectId === n.projectId, path + ".parentId");
-      requireValid(++depth <= 5, path + ".parentId", "存在环或超过五层");
-      parent = row.parentId;
-    }
   });
+  let tree;
+  try {
+    tree = indexTasks(d.nodes);
+  } catch (e) {
+    throw new BackupError(String(e));
+  }
+  const executions = new Map(d.occurrences.map((o) => [o.taskId, o]));
+  requireValid(
+    executions.size === d.occurrences.length,
+    "occurrences",
+    "一次性执行重复",
+  );
+  for (const [i, o] of d.occurrences.entries()) {
+    const t = nodes.get(o.taskId);
+    requireValid(
+      t && t.projectId === o.projectId && t.executionMode === "ONCE",
+      "occurrences." + i + ".taskId",
+    );
+    const last = o.history.at(-1)!;
+    requireValid(
+      t.completedAt === (last.reopenedAt ? null : last.completedAt),
+      "occurrences." + i,
+      "执行状态与任务不一致",
+    );
+  }
+  for (const [i, t] of d.nodes.entries()) {
+    const children = tree.active(t.id);
+    const ready =
+      children.length > 0 && children.every((c) => c.status === "DONE");
+    const path = "nodes." + i;
+    if (children.length && t.status === "DONE")
+      requireValid(
+        executions.get(t.id)?.history.at(-1)?.mode === "PARENT_CONFIRMATION",
+        path + ".status",
+        "缺少父任务确认记录",
+      );
+    requireValid(
+      t.completionMode ===
+        (children.length ? "PARENT_CONFIRMATION" : t.leafMode),
+      path + ".completionMode",
+    );
+    requireValid(
+      (t.status === "AWAITING_CONFIRMATION") ===
+        (ready && t.status !== "DONE") &&
+        !(children.length && !ready && t.status === "DONE"),
+      path + ".status",
+      "父任务状态不一致",
+    );
+    requireValid(
+      !t.completedAt ||
+        executions.has(t.id) ||
+        t.completedAt === t.legacyCompletedAt,
+      path + ".completedAt",
+      "缺少执行历史",
+    );
+  }
   const primary = new Set<string>();
   const metrics = new Map(d.metrics.map((m) => [m.id, m]));
   d.metrics.forEach((m, i) => {
