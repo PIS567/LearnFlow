@@ -20,7 +20,27 @@ import { StorageError } from "@learnflow/storage";
 import GlassModal from "./GlassModal.vue";
 import TaskEditor from "./TaskEditor.vue";
 import { newId, openWorkspace } from "./workspace";
-const props = defineProps<{ projectId: EntityId }>();
+import JournalEditor from "./JournalEditor.vue";
+const review = shallowRef<TaskRow>();
+import BatchEditor from "./BatchEditor.vue";
+const props = defineProps<{
+  projectId: EntityId;
+  current?: string;
+  locateId?: string;
+}>();
+const emit = defineEmits<{ changed: [] }>();
+const batch = ref(false);
+function saved(result: TaskView) {
+  tree.value = result;
+  batch.value = false;
+  notice.value = "变更已保存到本机";
+  emit("changed");
+}
+async function locate(id: EntityId) {
+  collapsed.value.clear();
+  await nextTick();
+  document.getElementById("task-" + id)?.focus();
+}
 const titles = {
   create: "添加任务",
   edit: "编辑任务",
@@ -102,7 +122,11 @@ async function load() {
     busy.value = false;
   }
 }
-onMounted(load);
+onMounted(async () => {
+  await load();
+  const id = rows.value.find((r) => r.id === props.locateId)?.id;
+  if (id) await locate(id);
+});
 function open(kind: keyof typeof titles, row?: TaskRow) {
   selected.value = row;
   if (kind === "create") draftId = newId();
@@ -122,6 +146,7 @@ async function apply(command: TaskCommand) {
   try {
     const result = await service.apply(tree.value.snapshot, command);
     tree.value = result;
+    emit("changed");
     close();
     const row = result.rows.find((t) => t.id === command.id);
     if (row) {
@@ -215,8 +240,31 @@ function drop(t: TaskRow) {
 </script>
 <template>
   <section class="panel tasks" aria-label="学习任务">
+    <JournalEditor
+      v-if="review"
+      :task="review"
+      @close="review = undefined"
+      @saved="
+        review = undefined;
+        notice = '总结已保存到本机';
+      "
+    />
     <header class="page-head">
       <h2>学习任务</h2>
+      <button
+        v-if="tree && !tree.readOnly"
+        class="secondary"
+        @click="batch = true"
+      >
+        批量与依赖
+      </button>
+      <BatchEditor
+        v-if="batch && tree"
+        :tree="tree"
+        :service="service"
+        @close="batch = false"
+        @saved="saved"
+      />
       <button
         v-if="tree && !tree.readOnly"
         ref="addButton"
@@ -240,7 +288,8 @@ function drop(t: TaskRow) {
         :key="t.id"
         tabindex="-1"
         :aria-label="t.title"
-        class="task"
+        class="task route-node"
+        :class="{ current: current === t.id }"
         :style="{ '--depth': t.depth - 1 }"
         @dragover.prevent
         @drop.prevent="drop(t)"
@@ -279,6 +328,32 @@ function drop(t: TaskRow) {
               }}</small
             >
             <h3>{{ t.title }}</h3>
+            <span v-if="current === t.id" class="pill">当前位置</span>
+            <span v-if="t.nodeType === 'TASK' && t.childCount">章节</span>
+            <span v-if="t.blocked.length"
+              >等待前置 · {{ t.blocked.join("、") }}</span
+            >
+            <button
+              v-for="edge in t.prerequisites"
+              :key="edge.id"
+              class="text-button"
+              @click="locate(edge.prerequisiteNodeId)"
+            >
+              前置 ·
+              {{
+                rows.find((item) => item.id === edge.prerequisiteNodeId)
+                  ?.title ?? "已隐藏"
+              }}
+            </button>
+            <RouterLink
+              v-if="!t.blocked.length && !tree.readOnly"
+              class="action-link"
+              :to="{
+                path: '/focus',
+                query: { project: projectId, task: t.id },
+              }"
+              >开始专注</RouterLink
+            >
             <small v-if="t.dueAt"
               >截止 {{ new Date(t.dueAt).toLocaleString() }}</small
             >
@@ -287,7 +362,7 @@ function drop(t: TaskRow) {
             <button
               v-if="t.status === 'AWAITING_CONFIRMATION'"
               class="primary"
-              :disabled="busy"
+              :disabled="busy || !!t.blocked.length"
               @click="open('confirmParent', t)"
             >
               确认父任务
@@ -303,7 +378,7 @@ function drop(t: TaskRow) {
             <button
               v-else-if="!t.childCount"
               class="secondary"
-              :disabled="busy"
+              :disabled="busy || !!t.blocked.length"
               @click="open('complete', t)"
             >
               <Check :size="16" aria-hidden="true" />完成
@@ -312,6 +387,13 @@ function drop(t: TaskRow) {
         </div>
         <details>
           <summary :aria-label="t.title + '的任务操作'">详情与操作</summary>
+          <button
+            v-if="t.status === 'DONE' && t.history.length && !tree.readOnly"
+            class="secondary"
+            @click="review = t"
+          >
+            写最终总结
+          </button>
           <p v-if="t.description">{{ t.description }}</p>
           <p>
             优先级 {{ t.priority }} ·
@@ -352,6 +434,7 @@ function drop(t: TaskRow) {
                 t.executionMode === 'ONCE'
               "
               class="secondary"
+              :disabled="!!t.blocked.length"
               @click="apply({ type: 'start', id: t.id })"
             >
               开始任务

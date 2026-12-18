@@ -13,6 +13,7 @@ async function open(page: Page) {
     .getByLabel("学习类别", { exact: true })
     .selectOption({ label: "编程" });
   await button(page, "保存项目").click();
+  await page.getByRole("link", { name: "学习路线", exact: true }).click();
   await expect(button(page, "添加任务")).toBeVisible();
 }
 async function menu(page: Page, name: string, op: string) {
@@ -89,7 +90,7 @@ test("mobile offline tree, confirmation, reopening, keyboard sorting and archive
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(320);
   const backup = await exportData(page);
-  expect(backup.formatVersion).toBe(2);
+  expect(backup.formatVersion).toBe(6);
   expect(backup.data.occurrences).toHaveLength(2);
   expect(backup.data.occurrences.every((o) => o.history[0].reopenedAt)).toBe(
     true,
@@ -204,6 +205,7 @@ test("move by keyboard, edit, delete and restore execution history in a clean pr
     await button(target, "确认恢复").click();
     await button(target, "刷新查看").click();
     await target.getByRole("link", { name: "Python" }).click();
+    await target.getByRole("link", { name: "学习路线", exact: true }).click();
     await target.getByText(/已归档和已删除的任务/).click();
     await button(target, "恢复").click();
     await expect(row(target, "章节")).toContainText("待确认");

@@ -5,6 +5,7 @@ import { useRoute } from "vue-router";
 import {
   Database,
   House,
+  NotebookPen,
   Library,
   Timer,
   Palette,
@@ -17,6 +18,7 @@ const nav = [
   { path: "/", name: "首页", icon: House },
   { path: "/projects", name: "项目", icon: Library },
   { path: "/focus", name: "专注", icon: Timer },
+  { path: "/records", name: "记录", icon: NotebookPen },
 ];
 const backup = ref(false);
 const settings = ref(false),

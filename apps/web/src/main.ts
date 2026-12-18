@@ -7,6 +7,7 @@ import "./style.css";
 import "./library.css";
 import "./shell.css";
 import "./projects.css";
+import "./organic.css";
 document.documentElement.style.setProperty("--font", tokens.typography.family);
 initTheme();
 createApp(App).use(router).mount("#app");

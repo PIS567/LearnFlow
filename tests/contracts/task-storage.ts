@@ -62,6 +62,7 @@ async function reject(work: Promise<unknown>, why: string) {
   throw new Error("expected rejection " + why);
 }
 export const taskStorageCases = {
+  batchContract,
   async fiveLevelsAndHiddenDepth(db: ProjectStorage) {
     const { add, move, read, run } = await taskSetup(db);
     const a = await add(null, { nodeType: "STAGE" }),
@@ -191,3 +192,71 @@ export const taskStorageCases = {
     );
   },
 };
+
+export async function batchContract(db: ProjectStorage) {
+  const { read, service, run, complete, add } = await taskSetup(db);
+  const parent = newId(),
+    a = newId(),
+    b = newId(),
+    c = newId();
+  const start = (await read()).snapshot;
+  const link = (nodeId: EntityId, prerequisiteNodeId: EntityId) => ({
+    id: newId(),
+    nodeId,
+    prerequisiteNodeId,
+  });
+  const cmd = {
+    type: "batch" as const,
+    id: newId(),
+    create: [a, b, c, parent].map((id, i) => ({
+      id,
+      parentId: id === parent ? null : parent,
+      fields: { title: "ABCP"[i] },
+    })),
+    link: [link(b, a), link(c, b)],
+  };
+  const preview = await service.preview(start, cmd);
+  check(
+    preview.proposed.rows.length === 4 && !(await read()).rows.length,
+    "dry run",
+  );
+  await preview.confirm();
+  await preview.confirm();
+  await reject(service.apply(start, { ...cmd, link: [] }), "conflict");
+  const snap = (await read()).snapshot;
+  for (const [edge, why] of [
+    [link(a, c), "环"],
+    [link(a, a), "环"],
+    [link(b, a), "重复"],
+    [link(a, newId()), "跨项目"],
+  ] as const)
+    await reject(
+      service.preview(snap, { type: "batch", id: newId(), link: [edge] }),
+      why,
+    );
+  await reject(complete(b), "请先完成");
+  await complete(a);
+  await complete(b);
+  await run({ type: "reopen", id: a, to: "TODO" });
+  check((await read()).rows[2].blocked[0] === "A", "reopened");
+  const other = await add();
+  await reject(
+    service.apply(snap, {
+      type: "batch",
+      id: newId(),
+      moves: [{ id: other, parentId: a }],
+    }),
+    "conflict",
+  );
+  const move = await service.preview((await read()).snapshot, {
+    type: "batch",
+    id: newId(),
+    moves: [{ id: other, parentId: parent, before: b }],
+    unlink: [cmd.link[0].id],
+  });
+  const after = await move.confirm();
+  check(
+    after.rows[2].id === other && !after.rows[3].blocked.length,
+    "move and unlink",
+  );
+}

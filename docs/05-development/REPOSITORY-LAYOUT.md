@@ -19,7 +19,7 @@ LearnFlow/
 │   ├── core/                         项目、树、计时、日志用例
 │   ├── shared-types/                 跨端公共类型
 │   ├── schemas/                      运行时校验、交换格式版本
-│   ├── progress-engine/              指标、聚合与主进度
+│   ├── progress-engine/              纯指标聚合，由 core 引用 src/
 │   ├── storage/                      事务端口与本地适配器
 │   ├── sync-engine/                  推拉、冲突、重试
 │   ├── theme-engine/                 皮肤注册和明暗解析
@@ -28,7 +28,8 @@ LearnFlow/
 │   ├── glass-light/theme.json
 │   ├── glass-dark/theme.json
 │   ├── warm-glass/theme.json
-│   └── nature-glass/theme.json
+│   ├── nature-glass/theme.json
+│   └── nature-organic/theme.json
 ├── prisma/
 │   ├── schema.prisma                 云端 PostgreSQL 目标模型
 │   └── migrations/                   V0.5 经评审的版本化迁移
@@ -37,6 +38,8 @@ LearnFlow/
 │   ├── 01-design/
 │   │   ├── DESIGN-SYSTEM.md
 │   │   ├── PAGE-SPECIFICATIONS.md
+│   │   ├── THEME-UPGRADE.md
+│   │   ├── organic/                  Nature Organic 设计令牌与静态原型
 │   │   └── PROTOTYPE.html
 │   ├── 02-architecture/SYSTEM-ARCHITECTURE.md
 │   ├── 03-database/{ER-DIAGRAM,MIGRATION-DESIGN}.md
@@ -44,12 +47,13 @@ LearnFlow/
 │   ├── 05-development/
 │   │   ├── REPOSITORY-LAYOUT.md
 │   │   ├── DEVELOPMENT-ROADMAP.md
+│   │   ├── NEXT-STAGE.md             下一阶段开发计划
 │   │   ├── DEV-012-PLAN.md           统一学习任务与五层树
 │   │   └── issues/DEV-xxx.md          一项一份，可复制到 GitHub
 │   ├── 06-testing/TEST-PLAN.md
 │   ├── 07-deployment/README.md
 │   ├── 08-contributing/README.md
-│   └── 09-decisions/{README,ADR-001-local-first}.md
+│   └── 09-decisions/                   ADR-001 至 ADR-003
 ├── scripts/                          本地开发与校验工具预留
 ├── tests/{unit,integration,e2e,fixtures}/
 ├── .env.example
@@ -66,7 +70,7 @@ LearnFlow/
 
 ## 实施阶段的落点
 
-以下为分期路径。LF-00 已落地，当前 Web 组合根位于 apps/web/src/workspace.ts，入口组件为 CategoryLibrary.vue。真实浏览器专项验收位于 tests/browser 和 tests/e2e。后续模块按对应工作单创建。
+以下为分期路径。LF-00 已落地，当前 Web 组合根位于 apps/web/src/workspace.ts，首页为 HomePage.vue，类别管理由 CategoryLibrary.vue 承担，项目详情、计时和全局记录分别由 ProjectDetail.vue、FocusPage.vue、Timeline.vue 承担。真实浏览器专项验收位于 tests/browser 和 tests/e2e。后续模块按对应工作单创建。
 
 | 何时 | 目标文件或目录 | 内容与职责 |
 | --- | --- | --- |

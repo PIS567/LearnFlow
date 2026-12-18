@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LearnFlow · Nature Organic 设计预览</title>
+    <link rel="stylesheet" href="organic.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H15v-7H9v7H3Z" /></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24">
+          <path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5Q17 3 12 6V21" />
+        </symbol>
+        <symbol id="i-route" viewBox="0 0 24 24">
+          <path
+            d="M6 8a3 3 0 1 0 0-6 3 3 0 1 0 0 6m0 0v4q0 3 3 3h6m3-3a3 3 0 1 1 0 6 3 3 0 1 1 0-6M18 12V3l-3 3m3-3 3 3"
+          />
+        </symbol>
+        <symbol id="i-note" viewBox="0 0 24 24">
+          <path d="M5 3h14v18H5zM3 7h4M3 12h4M3 17h4M10 8h5M10 12h4" />
+        </symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24">
+          <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" />
+        </symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24">
+          <path
+            d="M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"
+          />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3.5 2" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M8 12l3 3 5-6" />
+        </symbol>
+        <symbol id="i-leaf" viewBox="0 0 24 24">
+          <path d="M20 3c0 8 1 15-8 16A7 7 0 0 1 6 8c3-3 8-2 14-5ZM4 21l11-11" />
+        </symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24">
+          <path d="M3 6q0-2 2-2h5l3 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z" /></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24">
+          <path d="M4 16 17 3l4 4-13 13-5 1ZM14 6l4 4M13 20h8" />
+        </symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16" /></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></symbol>
+        <symbol id="i-mic" viewBox="0 0 24 24">
+          <path d="M9 6a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0ZM5 12a7 7 0 0 0 14 0M12 19v3" />
+        </symbol>
+        <symbol id="i-code" viewBox="0 0 24 24"><path d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16" /></symbol>
+        <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 22V4c5-5 9 5 15 0v10c-6 5-10-5-15 0" /></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+          <path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6" /></symbol>
+        <symbol id="i-dot" viewBox="0 0 24 24">
+          <path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6" />
+        </symbol>
+      </defs>
+    </svg>
+    <aside>
+      <a class="brand" href="#home" aria-label="LearnFlow 首页">
+        <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor">
+          <path d="M20 34C7 33 3 27 2 13c10 1 19 8 18 21" />
+          <path opacity=".65" d="M20 23C15 13 24 6 38 3c0 12-6 21-15 23l8-15z" />
+          <path d="M8 20l12 14 9-18" stroke="var(--surface)" fill="none" stroke-width="1.5" />
+        </svg>
+        <span>LearnFlow</span>
+      </a>
+      <nav aria-label="设计预览">
+        <a href="#home" aria-label="首页">
+          <svg class="icon" aria-hidden="true"><use href="#i-home" /></svg>
+          <span>首页</span>
+        </a>
+        <a href="#overview" aria-label="项目概览">
+          <svg class="icon" aria-hidden="true"><use href="#i-book" /></svg>
+          <span>项目概览</span>
+        </a>
+        <a href="#route" aria-label="学习路线">
+          <svg class="icon" aria-hidden="true"><use href="#i-route" /></svg>
+          <span>学习路线</span>
+        </a>
+        <a href="#records" aria-label="学习记录">
+          <svg class="icon" aria-hidden="true"><use href="#i-note" /></svg>
+          <span>学习记录</span>
+        </a>
+      </nav>
+      <footer>
+        <svg viewBox="0 0 248 190" aria-hidden="true" fill="currentColor">
+          <defs>
+            <g id="pine"><path d="M0 0l-9 23 4-1-9 15 6-1-11 21h17v13h4V57h17L8 36l6 1-9-15 4 1Z" /></g>
+          </defs>
+          <circle cx="156" cy="61" r="27" fill="var(--warning)" opacity=".24" />
+          <path d="M0 96Q64 38 125 86T248 45V190H0Z" opacity=".10" />
+          <path d="M0 82Q35 65 105 110T248 86V190H0Z" opacity=".16" />
+          <path d="M0 150Q58 168 136 123T248 99V190H0Z" opacity=".3" />
+          <g opacity=".68">
+            <use href="#pine" transform="translate(27 45) scale(1.6)" />
+            <use href="#pine" transform="translate(64 80) scale(1.1)" />
+            <use href="#pine" transform="translate(89 105) scale(.8)" />
+          </g>
+          <path d="M0 124Q90 112 170 160L248 147V190H0Z" opacity=".5" />
+          <path d="M0 169Q116 187 248 124V190H0Z" fill="var(--surfaceSubtle)" />
+          <path
+            d="M84 39q5-1 9 5 2-6 8-7m4-11q5-1 8 4 2-4 7-5"
+            stroke="currentColor"
+            stroke-width="1.5"
+            fill="none"
+          />
+        </svg>
+        <p>Nature Organic · 设计预览</p>
+      </footer>
+    </aside>
+    <main>
+      <div class="wrap">
+        <header class="row between">
+          <div class="row between" id="meta">
+            <div class="row muted" id="date">
+              <svg class="icon" aria-hidden="true"><use href="#i-calendar" /></svg>
+              2026 年 12 月 13 日 · 星期日
+            </div>
+            <a class="quiet" href="#home" hidden id="back">← 返回首页</a>
+            <button id="mode" aria-label="切换深色外观" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-moon" /></svg>
+              <span>深色外观</span>
+            </button>
+          </div>
+          <div class="row between" id="pageTitle">
+            <div class="row">
+              <h1 tabindex="-1">今日学习</h1>
+              <span class="tag" id="status" hidden>进行中</span>
+            </div>
+            <div class="row actions">
+              <button data-open="log">
+                <svg class="icon" aria-hidden="true"><use href="#i-edit" /></svg>
+                快速记录
+              </button>
+              <button class="primary" data-open="study">
+                <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>
+                开始学习
+              </button>
+            </div>
+          </div>
+        </header>
+        <nav class="tabs" aria-label="项目分页" hidden>
+          <a href="#overview">概览</a>
+          <a href="#route">学习路线</a>
+          <a href="#records">学习记录</a>
+          <a href="#analysis">数据分析</a>
+          <a href="#settings">项目设置</a>
+        </nav>
+        <section id="home" data-page aria-label="首页">
+          <div class="metrics">
+            <div>
+              <div class="badge">
+                <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
+              </div>
+              <div>
+                <p class="muted">今日学习时长</p>
+                <strong>45</strong>
+                <span class="unit">分钟</span>
+              </div>
+            </div>
+            <div>
+              <div class="badge">
+                <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
+              </div>
+              <div>
+                <p class="muted">完成任务数</p>
+                <strong>2</strong>
+                <span class="unit">项</span>
+              </div>
+            </div>
+            <div>
+              <div class="badge">
+                <svg class="icon" aria-hidden="true"><use href="#i-leaf" /></svg>
+              </div>
+              <div>
+                <p class="muted">连续学习天数</p>
+                <strong>7</strong>
+                <span class="unit">天</span>
+              </div>
+            </div>
+            <div>
+              <div class="badge">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>
+              </div>
+              <div>
+                <p class="muted">进行中项目数</p>
+                <strong>3</strong>
+                <span class="unit">个</span>
+              </div>
+            </div>
+          </div>
+          <div class="split">
+            <section class="panel">
+              <div class="row between heading" id="work">
+                <div class="row">
+                  <h2>今日任务</h2>
+                  <span class="tag">已完成 2 / 3</span>
+                </div>
+              </div>
+              <div class="entry">
+                <span class="action">
+                  <svg class="icon" aria-hidden="true"><use href="#i-dot" /></svg>
+                </span>
+                <div>
+                  <a href="#route" class="title">整理概念模型笔记</a>
+                  <small>设计心理学 · 进行中</small>
+                </div>
+                <button class="quiet" data-open="study">
+                  <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>
+                  继续
+                </button>
+              </div>
+              <div class="entry">
+                <span class="done">
+                  <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
+                </span>
+                <div>
+                  <h3>阅读第 3 章</h3>
+                  <small>设计心理学 · 已完成</small>
+                </div>
+                <a href="#records" class="quiet">25 分钟</a>
+              </div>
+              <div class="entry">
+                <span class="done">
+                  <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
+                </span>
+                <div>
+                  <h3>跟读机场对话</h3>
+                  <small>英语口语训练 · 已完成</small>
+                </div>
+                <small>20 分钟</small>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="row between heading">
+                <h2>进行中的项目</h2>
+                <span class="muted">主指标进度</span>
+              </div>
+              <div class="entry proj">
+                <div class="badge">
+                  <svg class="icon" aria-hidden="true"><use href="#i-book" /></svg>
+                </div>
+                <div>
+                  <div class="row between">
+                    <a href="#overview" class="title">
+                      设计心理学
+                      <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                    </a>
+                    <span class="muted">120 / 300 页 · 40%</span>
+                  </div>
+                  <div class="track"><i style="width: 40%"></i></div>
+                </div>
+              </div>
+              <div class="entry proj">
+                <div class="badge amber">
+                  <svg class="icon" aria-hidden="true"><use href="#i-mic" /></svg>
+                </div>
+                <div>
+                  <div class="row between">
+                    <strong>英语口语训练</strong>
+                    <span class="muted">8 / 20 次 · 40%</span>
+                  </div>
+                  <div class="track wheat"><i style="width: 40%"></i></div>
+                </div>
+              </div>
+              <div class="entry proj">
+                <div class="badge">
+                  <svg class="icon" aria-hidden="true"><use href="#i-code" /></svg>
+                </div>
+                <div>
+                  <div class="row between">
+                    <strong>Python 入门</strong>
+                    <span class="muted">9 / 12 章 · 75%</span>
+                  </div>
+                  <div class="track"><i style="width: 75%"></i></div>
+                </div>
+              </div>
+            </section>
+          </div>
+          <figure class="panel">
+            <div class="row between heading">
+              <h2>本周学习趋势</h2>
+              <figcaption>12 月 7 日 – 13 日</figcaption>
+            </div>
+            <div class="row between">
+              <p>
+                <strong class="num">5</strong>
+                小时
+                <strong class="num">25</strong>
+                分钟
+              </p>
+              <div class="legend muted">
+                <span>学习时长（分钟）</span>
+                <span>完成任务（项）</span>
+              </div>
+            </div>
+            <div class="week">
+              <svg viewBox="0 0 700 114" preserveAspectRatio="none" aria-hidden="true">
+                <polyline
+                  points="50,92 150,48 250,70 350,26 450,92 550,48 650,70"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  fill="none"
+                />
+                <circle cx="50" cy="92" r="4" fill="currentColor" />
+                <circle cx="150" cy="48" r="4" fill="currentColor" />
+                <circle cx="250" cy="70" r="4" fill="currentColor" />
+                <circle cx="350" cy="26" r="4" fill="currentColor" />
+                <circle cx="450" cy="92" r="4" fill="currentColor" />
+                <circle cx="550" cy="48" r="4" fill="currentColor" />
+                <circle cx="650" cy="70" r="4" fill="currentColor" />
+              </svg>
+              <div>
+                <div class="bar" style="--h: 45px"></div>
+                <span>周一</span>
+                <b>30 分</b>
+                <small>1 项</small>
+              </div>
+              <div>
+                <div class="bar" style="--h: 75px"></div>
+                <span>周二</span>
+                <b>50 分</b>
+                <small>3 项</small>
+              </div>
+              <div>
+                <div class="bar" style="--h: 60px"></div>
+                <span>周三</span>
+                <b>40 分</b>
+                <small>2 项</small>
+              </div>
+              <div>
+                <div class="bar" style="--h: 97.5px"></div>
+                <span>周四</span>
+                <b>65 分</b>
+                <small>4 项</small>
+              </div>
+              <div>
+                <div class="bar" style="--h: 52.5px"></div>
+                <span>周五</span>
+                <b>35 分</b>
+                <small>1 项</small>
+              </div>
+              <div>
+                <div class="bar" style="--h: 90px"></div>
+                <span>周六</span>
+                <b>60 分</b>
+                <small>3 项</small>
+              </div>
+              <div>
+                <div class="bar" style="--h: 67.5px"></div>
+                <span>周日</span>
+                <b>45 分</b>
+                <small>2 项</small>
+              </div>
+            </div>
+          </figure>
+        </section>
+
+        <section data-page id="overview" hidden aria-label="概览">
+          <div class="hero panel">
+            <div>
+              <h2>阅读进度</h2>
+              <p>
+                <strong class="num">120</strong>
+                / 300 页 · 40%
+              </p>
+              <p>读完《设计心理学》，为每章整理一个生活中的设计案例。</p>
+              <div class="row muted">累计学习 1 小时 40 分钟　·　掌握程度未评价</div>
+            </div>
+            <div class="ring" aria-hidden="true"><b>40%</b></div>
+          </div>
+          <div class="split">
+            <section class="panel">
+              <div class="row between">
+                <h2>学到这里</h2>
+                <a class="quiet" href="#route">
+                  学习路线
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                </a>
+              </div>
+              <div class="soft">
+                <small>阶段一　理解日常设计 / 第 3 章</small>
+                <h3>整理概念模型笔记</h3>
+                <p class="muted">用电梯按钮举例，区分用户理解和实际工作方式。</p>
+              </div>
+              <div class="row between">
+                <span class="tag">进行中</span>
+                <button class="primary" data-open="study">
+                  <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>
+                  开始学习
+                </button>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="row between">
+                <h2>最近记录</h2>
+                <a href="#records" class="quiet">
+                  查看全部
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                </a>
+              </div>
+              <div class="entry">
+                <div class="badge">
+                  <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
+                </div>
+                <div>
+                  <h3>读完第 3 章，整理门把手案例</h3>
+                  <small>今天 09:30 · 25 分钟 · 新增 20 页</small>
+                </div>
+              </div>
+              <div class="entry">
+                <div class="badge amber">
+                  <svg class="icon" aria-hidden="true"><use href="#i-note" /></svg>
+                </div>
+                <div>
+                  <h3>标注反馈与映射的例子</h3>
+                  <small>昨天 20:10 · 30 分钟 · 新增 15 页</small>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section data-page id="route" class="panel route" hidden aria-label="学习路线">
+          <div class="row between heading">
+            <h2>学习路线</h2>
+            <span class="muted">阶段一 / 第 3 章</span>
+          </div>
+          <details open>
+            <summary>
+              <div class="badge">
+                <svg class="icon" aria-hidden="true"><use href="#i-book" /></svg>
+              </div>
+              阶段一　理解日常设计
+            </summary>
+            <div class="branch">
+              <div class="stop done">
+                <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
+                第 1–2 章 · 已完成
+              </div>
+              <h3 class="stop">第 3 章　头脑中的知识</h3>
+              <div class="stop done">
+                <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
+                阅读第 3 章 · 已完成
+              </div>
+              <div class="stop current" id="here" tabindex="-1">
+                <svg class="icon" aria-hidden="true"><use href="#i-dot" /></svg>
+                <div class="grow">
+                  <strong>整理概念模型笔记</strong>
+                  <small>当前位置 · 进行中</small>
+                </div>
+                <button class="primary" data-open="study">
+                  <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg>
+                  开始学习
+                </button>
+              </div>
+              <div class="stop">
+                <svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg>
+                <div class="grow">
+                  <strong>用电梯按钮解释映射</strong>
+                  <small>待办 · 等待前置任务</small>
+                </div>
+                <button class="quiet" id="locate">
+                  定位前置任务
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow" /></svg>
+                </button>
+              </div>
+              <div class="stop">
+                <svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg>
+                <div>
+                  <strong>里程碑 · 完成首篇案例分析</strong>
+                  <small>待办 · 验收清单</small>
+                </div>
+              </div>
+            </div>
+          </details>
+          <details>
+            <summary>
+              <div class="badge amber">
+                <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>
+              </div>
+              阶段二　从观察到实践
+            </summary>
+            <div class="branch">
+              <div class="stop">第 4 章　约束与发现</div>
+              <div class="stop">记录三个交互案例 · 待办</div>
+            </div>
+          </details>
+        </section>
+
+        <section data-page id="records" class="timeline" hidden aria-label="学习记录">
+          <div class="row between">
+            <h2>学习记录</h2>
+            <button class="btn" data-open="full">
+              <svg class="icon" aria-hidden="true"><use href="#i-edit" /></svg>
+              完整记录
+            </button>
+          </div>
+          <div class="day">
+            <h3>
+              今天
+              <small>12 月 13 日</small>
+            </h3>
+            <article>
+              <div class="row">
+                <span class="tag">专注</span>
+                09:30 · 25 分钟
+              </div>
+              <h2>读完第 3 章，整理门把手案例</h2>
+              <p>把推门和拉门的提示画在同一张图上。</p>
+              <small>阅读第 3 章 · 新增 20 页</small>
+              <details>
+                <summary>查看完整记录</summary>
+                <div class="soft stack">
+                  <p>学习成果　画出两种门把手的示意图</p>
+                  <p>掌握程度　未评价</p>
+                  <p>遇到的问题　如何区分暗示与可供性？</p>
+                  <p>下一步计划　整理概念模型笔记</p>
+                </div>
+              </details>
+            </article>
+          </div>
+          <div class="day">
+            <h3>
+              昨天
+              <small>12 月 12 日</small>
+            </h3>
+            <article>
+              <div class="row">
+                <span class="tag">手动记录</span>
+                20:10 · 30 分钟
+              </div>
+              <h2>标注反馈与映射的例子</h2>
+              <p>记录了两个生活场景，拍下照明开关的位置。</p>
+              <small>新增 15 页 · 关联 2 项任务</small>
+              <details open>
+                <summary>任务时间分配</summary>
+                <div class="soft">
+                  <p class="row between">
+                    阅读第 3 章
+                    <b>20 分钟</b>
+                  </p>
+                  <p class="row between">
+                    整理概念模型笔记
+                    <b>10 分钟</b>
+                  </p>
+                </div>
+              </details>
+            </article>
+          </div>
+        </section>
+        <section data-page id="analysis" class="panel" hidden aria-label="数据分析">
+          <h2>项目数据分析</h2>
+          <div class="entry">
+            <div class="badge">
+              <svg class="icon" aria-hidden="true"><use href="#i-book" /></svg>
+            </div>
+            <div>
+              <h3>阅读页数 · 主指标</h3>
+              <small>昨日累计 100 页，今天累计 120 页，目标 300 页</small>
+              <div class="track"><i style="width: 40%"></i></div>
+            </div>
+          </div>
+          <div class="entry">
+            <div class="badge">
+              <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
+            </div>
+            累计投入 1 小时 40 分钟
+          </div>
+          <div class="entry">
+            <div class="badge">
+              <svg class="icon" aria-hidden="true"><use href="#i-leaf" /></svg>
+            </div>
+            掌握程度 · 尚无自评样本
+          </div>
+        </section>
+        <section data-page id="settings" class="panel" hidden aria-label="项目设置">
+          <h2>项目设置</h2>
+          <p class="muted">只读预览</p>
+          <div class="entry">
+            项目名称
+            <b class="end">设计心理学</b>
+          </div>
+          <div class="entry">
+            学习类别
+            <b class="end">阅读</b>
+          </div>
+          <div class="entry">
+            主指标
+            <b class="end">已读页数 · 累计</b>
+          </div>
+          <div class="entry">
+            目标
+            <b class="end">300 页</b>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="study" aria-labelledby="start">
+      <div class="row between">
+        <h2 id="start">开始学习</h2>
+        <button class="quiet" data-close aria-label="关闭">
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="soft">
+        <small>设计心理学 / 第 3 章</small>
+        <h3>整理概念模型笔记</h3>
+      </div>
+      <p>番茄专注 25 分钟 · 休息 5 分钟</p>
+      <p class="muted">这里只预览带入的任务，计时器未启动。</p>
+      <div class="row"><button class="primary end" data-close>返回</button></div>
+    </dialog>
+    <dialog id="log" aria-labelledby="logTitle">
+      <form class="stack">
+        <div class="row between">
+          <h2 id="logTitle">快速记录</h2>
+          <button type="button" class="quiet" data-close aria-label="关闭">
+            <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <p class="muted">设计预览 · 使用示例数据，关闭页面后清空。</p>
+        <label>
+          项目
+          <select>
+            <option>设计心理学</option>
+          </select>
+        </label>
+        <label>
+          学习时长（分钟）
+          <input type="number" min="1" value="30" name="duration" required />
+        </label>
+        <fieldset>
+          <legend>关联任务 · 可多选</legend>
+          <label>
+            <input type="checkbox" name="task" value="整理概念模型笔记" checked />
+            整理概念模型笔记
+          </label>
+          <label>
+            <input type="checkbox" name="task" value="阅读第 3 章" />
+            阅读第 3 章
+          </label>
+          <div id="allocation" class="stack" hidden>
+            <label>
+              笔记用时（分钟）
+              <input type="number" min="0" name="notes" value="10" />
+            </label>
+            <label>
+              阅读用时（分钟）
+              <input type="number" min="0" name="reading" value="20" />
+            </label>
+          </div>
+        </fieldset>
+        <label>
+          <span id="contentLabel">完成内容</span>
+          <textarea name="content" required>用电梯按钮举例说明概念模型。</textarea>
+        </label>
+        <label>
+          简单备注
+          <input name="memo" placeholder="记下一个想法" />
+        </label>
+        <button class="quiet" id="expand" aria-expanded="false" aria-controls="extra" type="button">
+          展开完整记录
+        </button>
+        <div id="extra" class="stack" hidden>
+          <label>
+            学习成果
+            <input name="result" />
+          </label>
+          <label>
+            掌握程度
+            <input name="mastery" placeholder="可留空，未评价" />
+          </label>
+          <label>
+            遇到的问题
+            <textarea name="question"></textarea>
+          </label>
+          <label>
+            下一步计划
+            <textarea name="next"></textarea>
+          </label>
+        </div>
+        <div class="row between">
+          <button type="button" data-close>取消</button>
+          <button class="primary" type="submit">预览记录</button>
+        </div>
+        <div id="preview" class="soft" role="status"></div>
+      </form>
+    </dialog>
+    <script src="preview.js"></script>
+  </body>
+</html>

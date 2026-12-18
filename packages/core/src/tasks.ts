@@ -6,6 +6,10 @@ import type {
 } from "@learnflow/shared-types";
 import {
   indexTasks,
+  checkEdges,
+  batchSchema,
+  type Batch,
+  type Edge,
   taskCommandSchema,
   taskDtoSchema,
   type LearningTask,
@@ -32,11 +36,15 @@ function inspect(tasks: LearningTask[]) {
     throw new TaskError((e as Error).message);
   }
 }
-function snapshot(project: LearningProject, tasks: LearningTask[]) {
+function snapshot(
+  project: LearningProject,
+  tasks: LearningTask[],
+  edges: Edge[],
+) {
   return {
     projectId: project.id,
     projectVersion: project.version,
-    versions: tasks
+    versions: [...tasks, ...edges]
       .map((t) => [t.id, t.version] as const)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   };
@@ -46,12 +54,15 @@ export type TaskRow = LearningTask & {
   depth: number;
   position: number;
   childCount: number;
+  blocked: string[];
+  prerequisites: Edge[];
   history: TaskOccurrence["history"];
 };
 function view(
   project: LearningProject,
   tree: Tree,
   executions: Map<EntityId, TaskOccurrence>,
+  edges: Edge[],
 ) {
   const rows: TaskRow[] = [],
     hidden: LearningTask[] = [];
@@ -64,6 +75,10 @@ function view(
       }
       rows.push({
         ...task,
+        blocked: [],
+        prerequisites: edges.filter(
+          (e) => !e.deletedAt && e.nodeId === task.id,
+        ),
         depth: tree.depths.get(task.id)!,
         position: ++position,
         childCount: tree.active(task.id).length,
@@ -73,11 +88,18 @@ function view(
     }
   }
   visit(null);
+  const visible = new Map(rows.map((r) => [r.id, r]));
+  for (const row of rows)
+    for (const edge of row.prerequisites) {
+      const pre = visible.get(edge.prerequisiteNodeId);
+      if (pre?.status !== "DONE")
+        row.blocked.push(pre?.title ?? "前置任务已隐藏，请恢复或解除依赖");
+    }
   return {
     rows,
     hidden,
     readOnly: project.status === "ARCHIVED",
-    snapshot: snapshot(project, [...tree.byId.values()]),
+    snapshot: snapshot(project, [...tree.byId.values()], edges),
   };
 }
 export type TaskView = ReturnType<typeof view>;
@@ -89,6 +111,7 @@ async function load(tx: ProjectTransaction, id: EntityId) {
   return {
     project,
     tasks,
+    edges: (await tx.all("dependencies")).filter((e) => e.projectId === id),
     executions: new Map(executions.map((o) => [o.taskId, o])),
   };
 }
@@ -101,7 +124,7 @@ export function targetReached(target: unknown, value: unknown) {
   );
 }
 function move(
-  tree: Tree,
+  tree: Pick<Tree, "children">,
   task: LearningTask,
   parentId: EntityId | null,
   before: EntityId | null,
@@ -152,18 +175,38 @@ export class TaskService {
   ) {}
   read(projectId: EntityId) {
     return this.storage.transaction(this.space, async (tx) => {
-      const { project, tasks, executions } = await load(tx, projectId);
-      return view(project, inspect(tasks), executions);
+      const { project, tasks, executions, edges } = await load(tx, projectId);
+      return view(project, inspect(tasks), executions, edges);
     });
   }
-  async apply(expected: Snapshot, input: TaskCommand) {
-    const parsed = taskCommandSchema.safeParse(input);
+  async preview(expected: Snapshot, input: Batch) {
+    const cmd = batchSchema.parse(input);
+    const proposed = await this.apply(expected, cmd, true);
+    return { proposed, confirm: () => this.apply(expected, cmd) };
+  }
+  async apply(expected: Snapshot, input: TaskCommand | Batch, dryRun = false) {
+    const parsed =
+      input.type === "batch"
+        ? batchSchema.safeParse(input)
+        : taskCommandSchema.safeParse(input);
     if (!parsed.success)
       throw new TaskError("请检查任务名称、完成标准与输入范围。");
     const cmd = parsed.data;
     return this.storage.transaction(this.space, async (tx) => {
-      const { project, tasks, executions } = await load(tx, expected.projectId);
-      const current = snapshot(project, tasks);
+      const { project, tasks, executions, edges } = await load(
+        tx,
+        expected.projectId,
+      );
+      const request = JSON.stringify(cmd);
+      if (cmd.type === "batch") {
+        const prior = (await tx.all("batches")).find((b) => b.id === cmd.id);
+        if (prior) {
+          if (prior.projectId !== project.id || prior.request !== request)
+            throw new StorageError("conflict");
+          return view(project, inspect(tasks), executions, edges);
+        }
+      }
+      const current = snapshot(project, tasks, edges);
       if (
         project.version !== expected.projectVersion ||
         current.versions.length !== expected.versions.length ||
@@ -177,7 +220,7 @@ export class TaskService {
       const original = new Map(tasks.map((t) => [t.id, { ...t }]));
       const now = this.env.now();
       const old = inspect(tasks);
-      const before = view(project, old, executions);
+      const before = view(project, old, executions, edges);
       const visible = new Set(before.rows.map((t) => t.id));
       const changed = new Set<TaskOccurrence>();
       function newExecution(task: LearningTask, id: EntityId): TaskOccurrence {
@@ -238,7 +281,86 @@ export class TaskService {
         !visible.has(cmd.parentId)
       )
         throw new TaskError("目标父任务不可见或不在当前项目。");
-      if (cmd.type === "create") {
+      if (cmd.type === "batch") {
+        const meta = {
+          projectId: project.id,
+          workspaceId: this.space,
+          version: "1",
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        };
+        const ids = new Set(
+          [...tasks, ...edges, ...executions.values()].map((t) => t.id),
+        );
+        for (const item of [cmd, ...cmd.create, ...cmd.link]) {
+          if (ids.has(item.id)) throw new TaskError("重复 ID " + item.id);
+          ids.add(item.id);
+        }
+        for (const item of cmd.create) visible.add(item.id);
+        const nextOrder = new Map(
+          [...old.children].map(([id, list]) => [
+            id,
+            (list.at(-1)?.sortOrder ?? -1) + 1,
+          ]),
+        );
+        for (const [i, item] of cmd.create.entries()) {
+          if (item.parentId && !visible.has(item.parentId))
+            throw new TaskError("create." + i + ".parentId 不可见或跨项目");
+          const sortOrder = nextOrder.get(item.parentId) ?? 0;
+          nextOrder.set(item.parentId, sortOrder + 1);
+          tasks.push({
+            ...meta,
+            ...item.fields,
+            id: item.id,
+            parentId: item.parentId,
+            completionMode: item.fields.leafMode,
+            status: "TODO",
+            sortOrder,
+            weight: "1",
+            version: 1n,
+            archivedAt: null,
+            completedAt: null,
+            legacyCompletedAt: null,
+          });
+        }
+        const moved = new Set<EntityId>();
+        for (const [i, m] of cmd.moves.entries()) {
+          if (
+            !visible.has(m.id) ||
+            moved.has(m.id) ||
+            (m.parentId && !visible.has(m.parentId))
+          )
+            throw new TaskError("moves." + i + " 任务重复或不可见");
+          moved.add(m.id);
+          // A swap can temporarily form a cycle. Validate the graph only after all moves.
+          const children = new Map<EntityId | null, LearningTask[]>();
+          for (const task of tasks) {
+            const group = children.get(task.parentId) ?? [];
+            group.push(task);
+            children.set(task.parentId, group);
+          }
+          for (const group of children.values()) group.sort(compare);
+          move(
+            { children },
+            tasks.find((task) => task.id === m.id)!,
+            m.parentId,
+            m.before,
+            visible,
+          );
+        }
+        for (const id of cmd.unlink) {
+          const edge = edges.find((e) => e.id === id && !e.deletedAt);
+          if (!edge) throw new TaskError("前置关系不存在");
+          edge.deletedAt = edge.updatedAt = now;
+          edge.version = String(BigInt(edge.version) + 1n);
+        }
+        for (const [i, e] of cmd.link.entries()) {
+          if (!visible.has(e.nodeId) || !visible.has(e.prerequisiteNodeId))
+            throw new TaskError("link." + i + " 端点不可见或跨项目");
+          edges.push({ ...meta, ...e });
+        }
+      } else if (cmd.type === "create") {
         if (old.byId.has(cmd.id)) throw new StorageError("conflict");
         const siblings = old.children.get(cmd.parentId) ?? [];
         tasks.push({
@@ -268,6 +390,12 @@ export class TaskService {
             : !visible.has(cmd.id))
         )
           throw new TaskError("任务不可见，请重新加载。");
+        const blocked = before.rows.find((r) => r.id === cmd.id)?.blocked;
+        if (
+          blocked?.length &&
+          ["start", "complete", "confirmParent"].includes(cmd.type)
+        )
+          throw new TaskError("请先完成：" + blocked.join("、"));
         switch (cmd.type) {
           case "edit": {
             if (
@@ -346,6 +474,7 @@ export class TaskService {
       }
       // Reindex the proposed tree before any writes, including all hidden branches.
       const tree = inspect(tasks);
+      checkEdges(tasks, edges);
       for (const task of tree.bottomUp) {
         const kids = tree.active(task.id);
         task.completionMode = kids.length
@@ -372,6 +501,7 @@ export class TaskService {
         else if (kids.length && task.status === "DONE")
           reopen(task, "IN_PROGRESS");
       }
+      if (dryRun) return view(project, tree, executions, edges);
       for (const task of tasks) {
         const prior = original.get(task.id);
         if (prior) {
@@ -392,7 +522,28 @@ export class TaskService {
         occurrence.updatedAt = now;
         await tx.occurrences.put(occurrence, prior || null);
       }
-      return view(project, tree, executions);
+      if (cmd.type === "batch") {
+        for (const edge of edges)
+          if (
+            cmd.link.some((e) => e.id === edge.id) ||
+            cmd.unlink.includes(edge.id)
+          )
+            await tx.save("dependencies", edge);
+        await tx.save("batches", {
+          projectId: project.id,
+          id: cmd.id,
+          workspaceId: this.space,
+          version: "1",
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          request,
+        });
+      }
+      await syncCompletions(tx, project.id, this.env);
+      return view(project, tree, executions, edges);
     });
   }
 }
+
+import { syncCompletions } from "./derived";

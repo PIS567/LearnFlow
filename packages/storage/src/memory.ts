@@ -8,6 +8,7 @@ import type {
   RowAccess,
   StoredRow,
   TaskRow,
+  RecordRow,
   OccurrenceRow,
   TreeRows,
 } from "./repository";
@@ -50,6 +51,7 @@ function treeRows<R extends TaskRow | OccurrenceRow>(
   };
 }
 export class MemoryProjectStorage implements ProjectStorage {
+  private records = new Map<string, Map<EntityId, RecordRow>>();
   private tasks = new Map<EntityId, TaskRow>();
   private occurrences = new Map<EntityId, OccurrenceRow>();
   private projects = new Map<EntityId, ProjectRow>();
@@ -64,6 +66,9 @@ export class MemoryProjectStorage implements ProjectStorage {
         occurrences = new Map(this.occurrences);
       const projects = new Map(this.projects);
       const categories = new Map(this.categories);
+      const records = new Map(
+        [...this.records].map(([k, v]) => [k, new Map(v)]),
+      );
       let active = true;
       function ensureActive() {
         if (!active) throw new StorageError("closed");
@@ -86,8 +91,22 @@ export class MemoryProjectStorage implements ProjectStorage {
             categoryRows,
             treeRows(tasks, ensureActive),
             treeRows(occurrences, ensureActive),
+            (key) => {
+              const rows = records.get(key) ?? new Map<EntityId, RecordRow>();
+              records.set(key, rows);
+              return {
+                ...memoryRows(rows, ensureActive),
+                async includingDeleted() {
+                  ensureActive();
+                  return [...rows.values()].filter(
+                    (r) => r.workspaceId === space,
+                  );
+                },
+              };
+            },
           ),
         );
+        this.records = records;
         this.tasks = tasks;
         this.occurrences = occurrences;
         this.projects = projects;

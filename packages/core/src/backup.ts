@@ -37,7 +37,7 @@ export class BackupService {
       backupTables.map((k) => [k, data[k].length]),
     );
     const backup = validateBackup({
-      formatVersion: 2,
+      formatVersion: 6,
       exportedAt: this.now(),
       workspaceId: this.workspaceId,
       counts,

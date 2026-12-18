@@ -56,6 +56,15 @@ async function fixture(page: Page, version: number) {
         dueAt: null,
         completedAt: null,
       };
+      if (version >= 40)
+        Object.assign(node, {
+          executionMode: "ONCE",
+          leafMode: "MANUAL",
+          completionMode: "MANUAL",
+          priority: 0,
+          archivedAt: null,
+          legacyCompletedAt: null,
+        });
       const metric = {
         ...entity(),
         name: "阅读",
@@ -105,7 +114,7 @@ async function fixture(page: Page, version: number) {
         nextStep: null,
         deletedAt: end,
       };
-      const row = (data: { id: string }) => ({
+      const row = <T extends { id: string }>(data: T) => ({
         id: data.id,
         workspaceId,
         live: 1,
@@ -130,6 +139,29 @@ async function fixture(page: Page, version: number) {
           sessions: row(session),
           logs: { ...row(log), live: 0 },
         });
+      if (version >= 60) {
+        const a = {
+          ...entity(),
+          source: "TIMER",
+          sourceSessionId: session.id,
+          logDate: "2024-02-29",
+          startedAt: createdAt,
+          endedAt: end,
+          durationSeconds: 1,
+          content: "专注学习",
+          memo: "",
+          eventId: null,
+        };
+        Object.assign(rows, {
+          activities: row(a),
+          allocations: row({
+            ...entity(),
+            activityId: a.id,
+            taskId: node.id,
+            allocatedDurationSeconds: 1,
+          }),
+        });
+      }
       await new Promise<void>((resolve, reject) => {
         const req = indexedDB.open("learnflow-local", version);
         req.onupgradeneeded = () => {
@@ -137,6 +169,9 @@ async function fixture(page: Page, version: number) {
             "installation",
             "categories",
             "projects",
+            ...(version >= 60 ? ["activities", "allocations"] : []),
+            ...(version >= 50 ? ["dependencies", "batches"] : []),
+            ...(version >= 40 ? ["occurrences"] : []),
             ...(version >= 20
               ? ["nodes", "events", "metrics", "sessions", "logs"]
               : []),
@@ -151,8 +186,16 @@ async function fixture(page: Page, version: number) {
                 unique: true,
               });
             if (
-              version === 30 &&
-              ["nodes", "events", "metrics", "sessions", "logs"].includes(name)
+              version >= 30 &&
+              [
+                "nodes",
+                "events",
+                "metrics",
+                "sessions",
+                "logs",
+                "occurrences",
+                "dependencies",
+              ].includes(name)
             )
               store.createIndex("[workspaceId+data.projectId]", [
                 "workspaceId",
@@ -209,7 +252,7 @@ async function snapshot(page: Page) {
       }),
   );
 }
-for (const version of [10, 20, 30])
+for (const version of [10, 20, 30, 40, 50, 60])
   test(
     "blocked upgrade and reopen from " + version,
     async ({ page, context }) => {
@@ -218,12 +261,18 @@ for (const version of [10, 20, 30])
       await next.goto("/projects");
       await expect(next.getByText(/升级正在等待/)).toBeVisible();
       await page.close();
-      await expect(next.getByText(/升级正在等待/)).toHaveCount(0);
+      await expect(next.getByText(/升级正在等待/)).toHaveCount(0, {
+        timeout: 15000,
+      });
       await expect(
         next.getByText("阅读", { exact: true }).first(),
       ).toBeVisible();
+      await expect(next.locator("html")).toHaveAttribute(
+        "data-skin",
+        "glass-light",
+      );
       const upgraded = await snapshot(next);
-      expect(upgraded).toMatchObject({ version: 40, rows });
+      expect(upgraded).toMatchObject({ version: 70, rows });
       await next.reload();
       await expect(
         next.getByText("阅读", { exact: true }).first(),
@@ -231,7 +280,7 @@ for (const version of [10, 20, 30])
       expect(await snapshot(next)).toEqual(upgraded);
     },
   );
-for (const from of [10, 30])
+for (const from of [10, 20, 30, 40, 50, 60])
   test(
     "abort after DDL preserves original schema and rows, then retry from " +
       from,
@@ -245,7 +294,15 @@ for (const from of [10, 30])
         IDBDatabase.prototype.createObjectStore = function (...args) {
           const store = create.apply(this, args);
           if (
-            store.name === (from === 10 ? "events" : "occurrences") &&
+            store.name ===
+              {
+                10: "events",
+                20: "occurrences",
+                30: "occurrences",
+                40: "dependencies",
+                50: "activities",
+                60: "reviews",
+              }[from] &&
             !sessionStorage.failed
           ) {
             sessionStorage.failed = "1";
@@ -260,7 +317,7 @@ for (const from of [10, 30])
       await next.getByText("刷新重试").click();
       await expect
         .poll(() => snapshot(next))
-        .toMatchObject({ version: 40, rows });
+        .toMatchObject({ version: 70, rows });
     },
   );
 async function download(page: Page) {
@@ -296,7 +353,7 @@ test("upgrade, export and restore into an isolated profile with rollback and rep
   expect(before.workspaceId).not.toBe(source.workspaceId);
   for (const [bad, reason] of [
     [text.slice(0, -4), "JSON"],
-    [text.replace('"formatVersion":2', '"formatVersion":99'), "formatVersion"],
+    [text.replace('"formatVersion":6', '"formatVersion":99'), "formatVersion"],
     [
       text.replace(
         '"metricId":"' + source.data.metrics[0].id + '"',

@@ -32,7 +32,16 @@ interface TreeRepository<T extends WorkspaceEntity> extends Pick<
 > {
   includingHidden(projectId: EntityId): Promise<T[]>;
 }
+import { tables, type Backup } from "@learnflow/schemas";
+type Records = Omit<
+  Backup["data"],
+  "projects" | "categories" | "nodes" | "occurrences"
+>;
+type Key = keyof Records;
+export type RecordRow = StoredRow & { data: Records[Key][number] };
 export interface ProjectTransaction {
+  all<K extends Key>(key: K): Promise<Records[K]>;
+  save<K extends Key>(key: K, data: Records[K][number]): Promise<void>;
   tasks: TreeRepository<LearningTask>;
   occurrences: TreeRepository<TaskOccurrence>;
   projects: Repository<LearningProject>;
@@ -158,8 +167,39 @@ export function createRepositories(
   categories: RowAccess<CategoryRow>,
   tasks: TreeRows<TaskRow>,
   occurrences: TreeRows<OccurrenceRow>,
+  records: (
+    key: Key,
+  ) => RowAccess<RecordRow> & { includingDeleted: () => Promise<RecordRow[]> },
 ): ProjectTransaction {
   return {
+    async all<K extends Key>(key: K) {
+      const rows = await records(key).includingDeleted();
+      return rows.map((r) => {
+        if (
+          r.id !== r.data.id ||
+          r.workspaceId !== space ||
+          r.data.workspaceId !== space ||
+          r.live !== Number(!r.data.deletedAt)
+        )
+          throw new StorageError("conflict");
+        return tables.shape[key].element.parse(r.data);
+      }) as Records[K];
+    },
+    async save(key, value) {
+      const data = tables.shape[key].element.parse(value),
+        rows = records(key);
+      const prior = await rows.find(data.id);
+      if (data.workspaceId !== space || (prior && prior.workspaceId !== space))
+        throw new StorageError("wrong-space");
+      if (BigInt(data.version) !== BigInt(prior?.data.version ?? 0) + 1n)
+        throw new StorageError("conflict");
+      await rows.save({
+        id: data.id,
+        workspaceId: space,
+        live: data.deletedAt ? 0 : 1,
+        data,
+      });
+    },
     tasks: treeRepository<LearningTask, TaskRow>(
       space,
       tasks,

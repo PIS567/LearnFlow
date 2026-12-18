@@ -152,3 +152,55 @@ it("uses only TODO when an old completed leaf has no previous state", async () =
     ],
   });
 });
+
+it("rolls back a whole tree and edges when the batch receipt fails", async () => {
+  const { db, service, read } = await setup();
+  const { entityIdSchema } = await import("@learnflow/schemas");
+  const id = () => entityIdSchema.parse(crypto.randomUUID());
+  const a = id(),
+    b = id();
+  const plan = await service.preview((await read()).snapshot, {
+    type: "batch",
+    id: id(),
+    create: [a, b].map((id) => ({
+      id,
+      parentId: null,
+      fields: { title: "x" },
+    })),
+    link: [{ id: id(), nodeId: b, prerequisiteNodeId: a }],
+  });
+  const tx = db.transaction.bind(db);
+  const { vi } = await import("vitest");
+  const spy = vi.spyOn(db, "transaction").mockImplementationOnce((s, work) =>
+    tx(s, (repo) =>
+      work({
+        ...repo,
+        async save(key, value) {
+          if (key === "batches") throw Error("quota");
+          await repo.save(key, value);
+        },
+      }),
+    ),
+  );
+  await expect(plan.confirm()).rejects.toThrow("quota");
+  spy.mockRestore();
+  expect((await read()).rows).toEqual([]);
+  expect((await plan.confirm()).rows[1].blocked).toEqual(["x"]);
+});
+
+it("checks the final shape of a mixed batch with a temporarily cyclic swap", async () => {
+  const { service, read, add } = await setup();
+  const { entityIdSchema } = await import("@learnflow/schemas");
+  const a = await add(),
+    b = await add(a);
+  const cmd = {
+    type: "batch" as const,
+    id: entityIdSchema.parse(crypto.randomUUID()),
+    moves: [
+      { id: a, parentId: b },
+      { id: b, parentId: null },
+    ],
+  };
+  const plan = await service.preview((await read()).snapshot, cmd);
+  expect((await plan.confirm()).rows.map((t) => t.id)).toEqual([b, a]);
+});
