@@ -46,28 +46,32 @@ export class ProjectService {
   ) {}
 
   async create(id: EntityId, input: ProjectInput) {
+    return this.storage.transaction(this.identity.workspaceId, (tx) =>
+      this.createIn(tx, id, input),
+    );
+  }
+
+  async createIn(tx: ProjectTransaction, id: EntityId, input: ProjectInput) {
     const { attributes, ...fields } = projectInputSchema.parse(input);
     const { workspaceId, userId } = this.identity;
-    return this.storage.transaction(workspaceId, async (tx) => {
-      const category = await requireCategory(tx, fields.categoryId);
-      const time = this.now();
-      const project: LearningProject = {
-        ...fields,
-        id,
-        workspaceId,
-        createdBy: userId,
-        version: 1n,
-        createdAt: time,
-        updatedAt: time,
-        deletedAt: null,
-        settings: {
-          attributesV1: attributes,
-          template: snapshotTemplate(category),
-        },
-      };
-      await tx.projects.put(project, null);
-      return project;
-    });
+    const category = await requireCategory(tx, fields.categoryId);
+    const time = this.now();
+    const project: LearningProject = {
+      ...fields,
+      id,
+      workspaceId,
+      createdBy: userId,
+      version: 1n,
+      createdAt: time,
+      updatedAt: time,
+      deletedAt: null,
+      settings: {
+        attributesV1: attributes,
+        template: snapshotTemplate(category),
+      },
+    };
+    await tx.projects.put(project, null);
+    return project;
   }
   get(id: EntityId) {
     return this.storage.transaction(this.identity.workspaceId, (tx) =>

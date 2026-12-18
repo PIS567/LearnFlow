@@ -6,3 +6,4 @@
 | --- | --- | --- |
 | [ADR-001](ADR-001-local-first.md) | Web 私人空间先在本机完成学习闭环；云端以同一组领域标识同步 | 产品设计基线 |
 | [ADR-002](ADR-002-unified-learning-task-system.md) | 统一学习任务、执行、活动与时间分配 | 已采用 |
+| [ADR-003](ADR-003-local-backup-evolution.md) | 本机依赖、进度和学习活动的备份演进 | 已采用 |

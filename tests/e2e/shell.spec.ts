@@ -7,7 +7,7 @@ test("responsive navigation, opaque modal and one write for repeated keyboard su
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/categories");
   await expect(page.getByRole("navigation")).toHaveCSS("position", "fixed");
   await page.setViewportSize({ width: 768, height: 900 });
   const toggle = page.getByRole("button", { name: "展开或收起导航" });
@@ -56,6 +56,7 @@ test("first deep link installs a root worker; closed pages reopen directly offli
       location.origin + "/sw.js",
   );
   await page.getByRole("link", { name: "首页", exact: true }).click();
+  await page.getByRole("link", { name: "学习类别", exact: true }).click();
   await expect(page.getByRole("heading", { name: "学习类别" })).toBeVisible();
   await page.getByRole("link", { name: "专注", exact: true }).click();
   await expect(page.getByRole("heading", { name: "专注学习" })).toBeVisible();
@@ -138,7 +139,7 @@ test("failed production shell update keeps the old active worker and saved learn
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
   try {
-    await page.goto(origin);
+    await page.goto(origin + "/categories");
     await page.getByRole("button", { name: "新建类别" }).click();
     await page.getByLabel("类别名称").fill("更新演练");
     await page.getByLabel("默认指标").fill("作品");
@@ -170,6 +171,7 @@ test("failed production shell update keeps the old active worker and saved learn
     ).toBeVisible();
     await expect(page.getByText("更新演练", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "首页", exact: true }).click();
+    await page.getByRole("link", { name: "学习类别", exact: true }).click();
     await page.getByRole("button", { name: /自定义类别/ }).click();
     await expect(
       page.getByRole("button", { name: "编辑更新演练" }),
@@ -178,4 +180,80 @@ test("failed production shell update keeps the old active worker and saved learn
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+test("organic default, system scheme, external changes and failed preference writes", async ({
+  page,
+  context,
+}) => {
+  const key = "learnflow.appearance.v1";
+  await page.goto("/projects");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-skin", "nature-organic");
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBeNull();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveCSS("color-scheme", "dark");
+  const peer = await context.newPage();
+  await peer.goto("/projects");
+  await peer.evaluate(
+    (k) =>
+      localStorage.setItem(
+        k,
+        JSON.stringify({ skin: "nature-glass", appearance: "light" }),
+      ),
+    key,
+  );
+  await expect(html).toHaveAttribute("data-skin", "nature-glass");
+  await page.getByRole("button", { name: "外观设置" }).click();
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = write;
+      throw Error("quota");
+    };
+  });
+  await page.getByText("Nature Organic Dark", { exact: true }).click();
+  await expect(page.getByText(/保存失败/)).toBeVisible();
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toContain(
+    "nature-glass",
+  );
+  await page.getByText("重试", { exact: true }).click();
+  await page.reload();
+  await expect(html).toHaveAttribute("data-skin", "nature-organic");
+  await expect(html).toHaveCSS("color-scheme", "dark");
+});
+
+test("unreadable preferences keep original data and support a fresh read", async ({
+  page,
+}) => {
+  const key = "learnflow.appearance.v1";
+  await page.goto("/");
+  await page.evaluate((k) => localStorage.setItem(k, "{"), key);
+  await page.reload();
+  await page.getByRole("button", { name: "外观设置" }).click();
+  const retry = page.getByText("重新读取外观", { exact: true });
+  await expect(retry).toBeVisible();
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe("{");
+  await page.evaluate((k) => {
+    localStorage.setItem(
+      k,
+      JSON.stringify({ skin: "warm-glass", appearance: "dark" }),
+    );
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === k) {
+        Storage.prototype.getItem = get;
+        throw Error("denied");
+      }
+      return get.call(this, key);
+    };
+  }, key);
+  await retry.click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-skin",
+    "glass-light",
+  );
+  await retry.click();
+  await expect(page.locator("html")).toHaveAttribute("data-skin", "warm-glass");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
 });

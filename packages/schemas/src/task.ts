@@ -234,3 +234,84 @@ export function upgradeTasks(old: z.output<typeof legacyNode>[]): TaskDto[] {
   }
   return tasks;
 }
+
+export const edgeSchema = z.strictObject({
+  ...entityFields,
+  projectId: id,
+  nodeId: id,
+  prerequisiteNodeId: id,
+});
+export type Edge = z.output<typeof edgeSchema>;
+export const batchSchema = z.strictObject({
+  type: z.literal("batch"),
+  id,
+  create: z
+    .array(z.strictObject({ id, parentId: id.nullable(), fields }))
+    .default([]),
+  moves: z
+    .array(
+      z.strictObject({
+        id,
+        parentId: id.nullable(),
+        before: id.nullable().default(null),
+      }),
+    )
+    .default([]),
+  link: z
+    .array(
+      edgeSchema.pick({ id: true, nodeId: true, prerequisiteNodeId: true }),
+    )
+    .default([]),
+  unlink: z.array(id).default([]),
+});
+export type Batch = z.input<typeof batchSchema>;
+export function checkEdges(
+  nodes: Pick<TaskDto, "projectId" | "id" | "title" | "executionMode">[],
+  edges: Pick<
+    Edge,
+    "nodeId" | "prerequisiteNodeId" | "projectId" | "deletedAt"
+  >[],
+) {
+  const byId = new Map(nodes.map((n) => [n.id, n])),
+    graph = new Map<EntityId, Set<EntityId>>();
+  for (const [i, e] of edges.entries()) {
+    const a = byId.get(e.prerequisiteNodeId),
+      b = byId.get(e.nodeId),
+      path = "dependencies." + i;
+    if (a?.projectId !== e.projectId || b?.projectId !== e.projectId)
+      throw Error(path + "：端点不存在或跨项目");
+    if (e.deletedAt) continue;
+    if (a.executionMode === "RECURRING")
+      throw Error(path + "：周期前置暂不可用");
+    const out = graph.get(a.id) ?? new Set<EntityId>();
+    if (out.has(b.id)) throw Error(path + "：重复依赖");
+    out.add(b.id);
+    graph.set(a.id, out);
+  }
+  const done = new Set<EntityId>();
+  for (const root of graph.keys()) {
+    const active = new Set<EntityId>(),
+      stack = [root];
+    while (stack.length) {
+      const id = stack.at(-1)!;
+      if (done.has(id)) {
+        stack.pop();
+        continue;
+      }
+      if (active.delete(id)) {
+        done.add(id);
+        stack.pop();
+        continue;
+      }
+      active.add(id);
+      for (const child of graph.get(id) ?? []) {
+        if (active.has(child))
+          throw Error(
+            "前置依赖环：" +
+              [...active, child].map((x) => byId.get(x)!.title).join(" → "),
+          );
+        if (!done.has(child)) stack.push(child);
+      }
+    }
+  }
+}

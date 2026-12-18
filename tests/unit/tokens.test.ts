@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import tokens from "@learnflow/ui-tokens/tokens.json";
-import theme from "../../themes/glass-light/theme.json";
+import theme from "../../themes/nature-organic/theme.json";
 
 test("the default skin supplies foreground, surface and focus colors for both appearances", () => {
   expect(tokens.preference.defaultSkin).toBe(theme.id);

@@ -5,7 +5,7 @@ import { join } from "node:path";
 test("a failed IndexedDB write keeps the draft and only confirms a successful retry", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/categories");
   await page.getByRole("button", { name: "新建类别" }).click();
   await page.getByLabel("类别名称").fill("绘画");
   await page.getByLabel("默认指标").fill("完成作品");
@@ -39,7 +39,7 @@ test("create offline, reopen the browser, edit the category and keep it after re
   });
   try {
     let page = await context.newPage();
-    await page.goto(baseURL!);
+    await page.goto(baseURL! + "/categories");
     await expect(page.getByRole("button", { name: "查看阅读" })).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(page.getByText("跳到主要内容")).toBeFocused();
@@ -70,7 +70,7 @@ test("create offline, reopen the browser, edit the category and keep it after re
       offline: true,
     });
     page = await context.newPage();
-    await page.goto(baseURL!);
+    await page.goto(baseURL! + "/categories");
     await page.getByRole("button", { name: /自定义类别/ }).click();
     await page.getByRole("button", { name: "编辑练琴" }).click();
     await expect(page.getByLabel("初始任务")).toHaveValue("练习音阶");

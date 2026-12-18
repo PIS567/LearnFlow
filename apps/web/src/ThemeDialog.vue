@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import GlassModal from "./GlassModal.vue";
 import { themes, appearances } from "@learnflow/theme-engine";
-import { preference, saveTheme, themeMessage } from "./theme";
+import { preference, saveTheme, themeMessage, readTheme } from "./theme";
 defineEmits<{ close: [] }>();
 const labels = { system: "跟随系统", light: "浅色", dark: "深色" };
 </script>
@@ -29,6 +29,19 @@ const labels = { system: "跟随系统", light: "浅色", dark: "深色" };
         />{{ labels[mode] }}</label
       >
     </fieldset>
+    <button
+      class="secondary"
+      @click="saveTheme({ skin: 'nature-organic', appearance: 'dark' })"
+    >
+      Nature Organic Dark
+    </button>
+    <button
+      v-if="themeMessage.includes('不可用')"
+      class="secondary"
+      @click="readTheme"
+    >
+      重新读取外观
+    </button>
     <p v-if="themeMessage" role="status">{{ themeMessage }}</p>
     <button
       v-if="themeMessage.includes('失败')"

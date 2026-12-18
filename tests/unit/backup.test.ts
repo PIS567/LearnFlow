@@ -22,10 +22,24 @@ async function setup() {
     projects: [],
     nodes: [],
     occurrences: [],
+    reviews: [],
+    activities: [],
+    allocations: [],
+    dependencies: [],
+    batches: [],
     metrics: [],
     events: [],
     sessions: [],
     logs: [],
+    goals: [],
+    goalProjects: [],
+    goalHistory: [],
+    recurrenceRules: [],
+    recurringExecutions: [],
+    budgetTemplates: [],
+    budgetOverrides: [],
+    planItems: [],
+    reflections: [],
   };
   const service = new BackupService(
     {
@@ -118,7 +132,7 @@ it("checks the entire ancestor path for cycles and excessive depth", async () =>
   expect(() => validateBackup(backup)).toThrow("nodes.0.parentId");
 });
 
-it("imports strict v1 rows, preserves unknown historical status and exports a replayable v2", async () => {
+it("imports strict v1 rows, preserves unknown historical status and exports a replayable current backup", async () => {
   const { backup, service, row } = await setup();
   const parent = {
     id: newId(),
@@ -153,6 +167,25 @@ it("imports strict v1 rows, preserves unknown historical status and exports a re
     counts: { ...backup.counts, nodes: 2 },
     data: { ...backup.data, nodes: [parent, child] },
   };
+  for (const key of [
+    "reviews",
+    "dependencies",
+    "batches",
+    "activities",
+    "allocations",
+    "goals",
+    "goalProjects",
+    "goalHistory",
+    "recurrenceRules",
+    "recurringExecutions",
+    "budgetTemplates",
+    "budgetOverrides",
+    "planItems",
+    "reflections",
+  ]) {
+    Reflect.deleteProperty(old.counts, key);
+    Reflect.deleteProperty(old.data, key);
+  }
   Reflect.deleteProperty(old.counts, "occurrences");
   Reflect.deleteProperty(old.data, "occurrences");
   const allDone = validateBackup({
@@ -171,7 +204,7 @@ it("imports strict v1 rows, preserves unknown historical status and exports a re
   expect(plan.counts.occurrences).toBe(0);
   await plan.confirm();
   const normalized = validateBackup(JSON.parse(await service.exportJson()));
-  expect(normalized.formatVersion).toBe(2);
+  expect(normalized.formatVersion).toBe(7);
   expect(normalized.data.nodes.find((t) => t.id === parent.id)).toMatchObject({
     legacyCompletedAt: now(),
     completedAt: null,
@@ -257,4 +290,136 @@ it("validates execution history and restores stable IDs with multiple completion
   occurrence.taskId = task.id;
   occurrence.history[0].reopenedAt = null;
   expect(() => validateBackup(backup)).toThrow("occurrences.0");
+});
+
+it("upgrades a frozen v2 envelope without deriving edges from parents", async () => {
+  const { backup } = await setup();
+  const keys = [
+    "categories",
+    "projects",
+    "nodes",
+    "occurrences",
+    "metrics",
+    "events",
+    "sessions",
+    "logs",
+  ] as const;
+  const old = {
+    ...backup,
+    formatVersion: 2,
+    data: Object.fromEntries(keys.map((k) => [k, backup.data[k]])),
+    counts: Object.fromEntries(keys.map((k) => [k, backup.counts[k]])),
+  };
+  expect(validateBackup(old).data.dependencies).toEqual([]);
+  expect(() =>
+    validateBackup({ ...old, counts: { ...old.counts, dependencies: 0 } }),
+  ).toThrow();
+});
+
+it("reads v3 including empty dependency and receipt collections", async () => {
+  const { backup } = await setup();
+  const keys = [
+    "categories",
+    "projects",
+    "nodes",
+    "occurrences",
+    "metrics",
+    "events",
+    "sessions",
+    "logs",
+    "dependencies",
+    "batches",
+  ] as const;
+  expect(
+    validateBackup({
+      ...backup,
+      formatVersion: 3,
+      data: Object.fromEntries(keys.map((k) => [k, backup.data[k]])),
+      counts: Object.fromEntries(keys.map((k) => [k, backup.counts[k]])),
+    }).data.events,
+  ).toEqual([]);
+});
+
+it("converts v4 records without manufacturing activities", async () => {
+  const { backup } = await setup();
+  const keys = [
+    "categories",
+    "projects",
+    "nodes",
+    "occurrences",
+    "metrics",
+    "events",
+    "sessions",
+    "logs",
+    "dependencies",
+    "batches",
+  ] as const;
+  const old = {
+    ...backup,
+    formatVersion: 4,
+    data: Object.fromEntries(keys.map((k) => [k, backup.data[k]])),
+    counts: Object.fromEntries(keys.map((k) => [k, backup.counts[k]])),
+  };
+  expect(validateBackup(old).data.activities).toEqual([]);
+});
+
+it("retains v5 records without inferring mastery", async () => {
+  const { backup } = await setup();
+  const keys = [
+    "categories",
+    "projects",
+    "nodes",
+    "occurrences",
+    "metrics",
+    "events",
+    "sessions",
+    "logs",
+    "dependencies",
+    "batches",
+    "activities",
+    "allocations",
+  ] as const;
+  const old = {
+    ...backup,
+    formatVersion: 5,
+    data: Object.fromEntries(keys.map((k) => [k, backup.data[k]])),
+    counts: Object.fromEntries(keys.map((k) => [k, backup.counts[k]])),
+  };
+  expect(validateBackup(old).data.reviews).toEqual([]);
+});
+
+it("reads the V0.1 v6 envelope and initializes only the new collections", async () => {
+  const { backup } = await setup();
+  const keys = [
+    "categories",
+    "projects",
+    "nodes",
+    "occurrences",
+    "metrics",
+    "events",
+    "sessions",
+    "logs",
+    "dependencies",
+    "batches",
+    "activities",
+    "allocations",
+    "reviews",
+  ] as const;
+  const data = Object.fromEntries(keys.map((key) => [key, backup.data[key]]));
+  const counts = Object.fromEntries(
+    keys.map((key) => [key, backup.counts[key]]),
+  );
+  const migrated = validateBackup({
+    ...backup,
+    formatVersion: 6,
+    data,
+    counts,
+  });
+  expect(migrated.data).toMatchObject({
+    ...data,
+    goals: [],
+    planItems: [],
+    reflections: [],
+  });
+  expect(migrated.counts.projects).toBe(1);
 });

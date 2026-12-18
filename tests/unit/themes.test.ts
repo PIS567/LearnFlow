@@ -36,7 +36,13 @@ describe.each([...themes.values()])("$label", (skin) => {
   });
 });
 it("rejects incomplete palettes and resolves unknown skins to the default", () => {
-  expect(themes.size).toBe(4);
+  expect([...themes.keys()]).toEqual([
+    "glass-light",
+    "glass-dark",
+    "warm-glass",
+    "nature-glass",
+    "nature-organic",
+  ]);
   const skin = themes.get("warm-glass")!;
   expect(
     registerThemes([
@@ -50,4 +56,19 @@ it("rejects incomplete palettes and resolves unknown skins to the default", () =
     skin: "glass-light",
     appearance: "dark",
   });
+});
+
+it("keeps explicit choices independent of the installation default", () => {
+  expect(parsePreference(null)).toEqual({
+    skin: "nature-organic",
+    appearance: "system",
+  });
+  expect(
+    parsePreference(null, { skin: "glass-light", appearance: "system" }).skin,
+  ).toBe("glass-light");
+  for (const skin of themes.keys())
+    for (const appearance of ["light", "dark", "system"]) {
+      const choice = { skin, appearance };
+      expect(parsePreference(JSON.stringify(choice))).toEqual(choice);
+    }
 });

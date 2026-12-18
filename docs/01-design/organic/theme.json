@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "nature-organic",
+  "label": "Nature Organic",
+  "previewAppearance": "light",
+  "palette": {
+    "light": {
+      "canvas": "#F7F5EC",
+      "surface": "#FFFEF8",
+      "surfaceSubtle": "#EFEFE3",
+      "text": "#392F26",
+      "textMuted": "#696354",
+      "action": "#476240",
+      "actionHover": "#304E32",
+      "controlBorder": "#7B806B",
+      "focus": "#496836",
+      "accentWash": "#E2ECD8",
+      "success": "#39613E",
+      "warning": "#89531B",
+      "danger": "#9F3D30",
+      "onAction": "#FFFFFB",
+      "surfaceGlass": "#FFFEF8",
+      "glassBorder": "#E6E5D9",
+      "shadow": "0 6px 22px rgba(73,62,35,0.045)",
+      "scrim": "rgba(46,39,29,0.38)"
+    },
+    "dark": {
+      "canvas": "#20251F",
+      "surface": "#2A3029",
+      "surfaceSubtle": "#333B30",
+      "text": "#F6EFDD",
+      "textMuted": "#C5C7B6",
+      "action": "#B7D29C",
+      "actionHover": "#CCE3B6",
+      "controlBorder": "#919B83",
+      "focus": "#C0E69E",
+      "accentWash": "#394730",
+      "success": "#B3DAA5",
+      "warning": "#F0C283",
+      "danger": "#FFACA1",
+      "onAction": "#1E2F1B",
+      "surfaceGlass": "#2A3029",
+      "glassBorder": "#444D40",
+      "shadow": "0 6px 22px rgba(0,0,0,0.16)",
+      "scrim": "rgba(8,12,7,0.68)"
+    }
+  }
+}

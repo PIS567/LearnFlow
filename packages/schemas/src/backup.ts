@@ -25,8 +25,10 @@ import {
   occurrenceDtoSchema,
   upgradeTasks,
   indexTasks,
+  edgeSchema,
+  checkEdges,
 } from "./task";
-const metric = z.strictObject({
+export const metric = z.strictObject({
   ...projectFields,
   name: z.string().trim().min(1).max(100),
   unit: z.string().trim().min(1).max(30),
@@ -132,17 +134,200 @@ const oldTables = z.strictObject({
   sessions: z.array(session),
   logs: z.array(log),
 });
-const tables = oldTables.extend({
+const v2Tables = oldTables.extend({
   nodes: z.array(taskDtoSchema),
   occurrences: z.array(occurrenceDtoSchema),
 });
+const v3Tables = v2Tables.extend({
+  dependencies: z.array(edgeSchema),
+  batches: z.array(
+    z.strictObject({ ...projectFields, request: z.string().min(1) }),
+  ),
+});
+export const activitySchema = z.strictObject({
+  ...entityFields,
+  projectId: id.nullable(),
+  source: z.enum(["TIMER", "MANUAL"]),
+  sourceSessionId: id.nullable(),
+  logDate: businessDateSchema,
+  startedAt: time.nullable(),
+  endedAt: time.nullable(),
+  durationSeconds: seconds,
+  content: z.string(),
+  memo: z.string(),
+  eventId: id.nullable(),
+});
+export const allocationSchema = z.strictObject({
+  ...projectFields,
+  activityId: id,
+  taskId: id,
+  allocatedDurationSeconds: seconds,
+});
+export type Activity = z.output<typeof activitySchema>;
+export type Allocation = z.output<typeof allocationSchema>;
+export function legacyActivities(sessions: z.output<typeof session>[]) {
+  const activities: Activity[] = [],
+    allocations: Allocation[] = [];
+  for (const s of sessions) {
+    if (s.phase !== "FOCUS" || !s.endedAt || s.deletedAt) continue;
+    // Deterministic UUIDs keep repeated imports stable. ID collisions fail validation.
+    const mapped = (n: number) =>
+      id.parse(
+        s.id.slice(0, -1) + (parseInt(s.id.slice(-1), 16) ^ n).toString(16),
+      );
+    const meta = {
+      version: "1",
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+      workspaceId: s.workspaceId,
+      deletedAt: null,
+    };
+    const activityId = mapped(1);
+    activities.push({
+      ...meta,
+      id: activityId,
+      source: "TIMER",
+      sourceSessionId: s.id,
+      projectId: s.projectId,
+      startedAt: s.startedAt,
+      endedAt: s.endedAt,
+      durationSeconds: s.durationSeconds,
+      logDate: businessDateSchema.parse(s.startedAt.slice(0, 10)),
+      content: "专注学习",
+      memo: s.note ?? "",
+      eventId: null,
+    });
+    if (s.nodeId && s.projectId)
+      allocations.push({
+        ...meta,
+        id: mapped(2),
+        activityId,
+        projectId: s.projectId,
+        taskId: s.nodeId,
+        allocatedDurationSeconds: s.durationSeconds,
+      });
+  }
+  return { activities, allocations };
+}
+function upgradeActivities(
+  data: z.output<typeof v4Tables>,
+  counts: Record<string, number>,
+) {
+  const added = legacyActivities(data.sessions);
+  return {
+    data: { ...data, ...added },
+    counts: {
+      ...counts,
+      activities: added.activities.length,
+      allocations: added.allocations.length,
+    },
+  };
+}
+const v4Tables = v3Tables.extend({
+  events: z.array(
+    event.extend({
+      nodeId: id.nullable().optional(),
+      replacesId: id.optional(),
+    }),
+  ),
+});
+const mastery = z.number().int().min(1).max(5).nullable();
+const journalSchema = log.extend({
+  activityId: id.nullable().optional(),
+  mastery: mastery.optional(),
+});
+const reviewSchema = z.strictObject({
+  ...projectFields,
+  occurrenceId: id,
+  taskId: id,
+  round: z.int().positive(),
+  completedAt: time,
+  result: z.string().trim().min(1),
+  mastery,
+  openQuestions: z.string(),
+  nextStep: z.string(),
+});
+export const journalInput = journalSchema
+  .pick({
+    id: true,
+    logDate: true,
+    projectId: true,
+    activityId: true,
+    content: true,
+    learnedContent: true,
+    mastery: true,
+    blockers: true,
+    nextStep: true,
+  })
+  .extend({
+    content: z.string().trim().min(1),
+    version: z.string().optional(),
+  });
+export type JournalInput = z.input<typeof journalInput>;
+export type Journal = z.output<typeof journalSchema>;
+export type Review = z.output<typeof reviewSchema>;
+const v5Tables = v4Tables.extend({
+  activities: z.array(activitySchema),
+  allocations: z.array(allocationSchema),
+});
+const v6Tables = v5Tables.extend({
+  logs: z.array(journalSchema),
+  reviews: z.array(reviewSchema),
+});
+import {
+  goalSchema,
+  goalProjectSchema,
+  goalHistorySchema,
+  validGoalParent,
+} from "./goal";
+import { recurrenceRule, recurringExecution } from "./recurrence";
+import { budgetTemplate, budgetOverride, planItem } from "./planning";
+import { reflectionSchema } from "./reflection";
+const newTables = z.strictObject({
+  goals: z.array(goalSchema),
+  goalProjects: z.array(goalProjectSchema),
+  goalHistory: z.array(goalHistorySchema),
+  recurrenceRules: z.array(recurrenceRule),
+  recurringExecutions: z.array(recurringExecution),
+  budgetTemplates: z.array(budgetTemplate),
+  budgetOverrides: z.array(budgetOverride),
+  planItems: z.array(planItem),
+  reflections: z.array(reflectionSchema),
+});
+export const tables = v6Tables.extend(newTables.shape);
 export const backupTables = tables.keyof().options;
+export const backupFormat = 7;
 const schema = z.strictObject({
-  formatVersion: z.literal(2),
+  formatVersion: z.literal(backupFormat),
   workspaceId: workspaceIdSchema,
   exportedAt: time,
   counts: z.record(tables.keyof(), z.int().nonnegative()),
   data: tables,
+});
+const v6 = schema.extend({
+  formatVersion: z.literal(6),
+  data: v6Tables,
+  counts: z.record(v6Tables.keyof(), z.int().nonnegative()),
+});
+const v3 = schema.extend({
+  formatVersion: z.literal(3),
+  data: v3Tables,
+  counts: z.record(v3Tables.keyof(), z.int().nonnegative()),
+});
+const v4 = schema.extend({
+  formatVersion: z.literal(4),
+  data: v4Tables,
+  counts: z.record(v4Tables.keyof(), z.int().nonnegative()),
+});
+const v5 = schema.extend({
+  formatVersion: z.literal(5),
+  data: v5Tables,
+  counts: z.record(v5Tables.keyof(), z.int().nonnegative()),
+});
+const v2 = schema.extend({
+  formatVersion: z.literal(2),
+  data: v2Tables,
+  counts: z.record(v2Tables.keyof(), z.int().nonnegative()),
 });
 const legacy = schema.extend({
   formatVersion: z.literal(1),
@@ -164,10 +349,15 @@ export function validateBackup(input: unknown): Backup {
     typeof input === "object" &&
     "formatVersion" in input &&
     input.formatVersion !== 1 &&
-    input.formatVersion !== 2
+    input.formatVersion !== 2 &&
+    input.formatVersion !== 3 &&
+    input.formatVersion !== 4 &&
+    input.formatVersion !== 5 &&
+    input.formatVersion !== 6 &&
+    input.formatVersion !== backupFormat
   )
     throw new BackupError(
-      "formatVersion：当前支持 v1 和 v2，请保留原件并使用支持该版本的应用。",
+      "formatVersion：当前支持 v1 至 v7，请保留原件并使用支持该版本的应用。",
     );
   if (
     input &&
@@ -191,6 +381,101 @@ export function validateBackup(input: unknown): Backup {
     } catch (e) {
       throw new BackupError(String(e));
     }
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "formatVersion" in input &&
+    input.formatVersion === 2
+  ) {
+    const old = v2.safeParse(input);
+    if (!old.success)
+      throw new BackupError(
+        old.error.issues[0].path.join(".") + "：v2 字段错误",
+      );
+    const b = old.data;
+    input = {
+      ...b,
+      formatVersion: 3,
+      data: { ...b.data, dependencies: [], batches: [] },
+      counts: { ...b.counts, dependencies: 0, batches: 0 },
+    };
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "formatVersion" in input &&
+    input.formatVersion === 3
+  ) {
+    const parsed = v3.safeParse(input);
+    if (!parsed.success)
+      throw new BackupError(
+        parsed.error.issues[0].path.join(".") + "：v3 字段错误",
+      );
+    const old = parsed.data;
+    input = { ...old, formatVersion: 4 };
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "formatVersion" in input &&
+    input.formatVersion === 4
+  ) {
+    const parsed = v4.safeParse(input);
+    if (!parsed.success)
+      throw new BackupError(
+        parsed.error.issues[0].path.join(".") + "：v4 字段错误",
+      );
+    const old = parsed.data;
+    input = {
+      ...old,
+      formatVersion: 5,
+      ...upgradeActivities(old.data, old.counts),
+    };
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "formatVersion" in input &&
+    input.formatVersion === 5
+  ) {
+    const parsed = v5.safeParse(input);
+    if (!parsed.success)
+      throw new BackupError(
+        parsed.error.issues[0].path.join(".") + "：v5 字段错误",
+      );
+    const old = parsed.data;
+    input = {
+      ...old,
+      formatVersion: 6,
+      data: { ...old.data, reviews: [] },
+      counts: { ...old.counts, reviews: 0 },
+    };
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "formatVersion" in input &&
+    input.formatVersion === 6
+  ) {
+    const parsed = v6.safeParse(input);
+    if (!parsed.success)
+      throw new BackupError(
+        parsed.error.issues[0].path.join(".") + "：v6 字段错误",
+      );
+    const keys = newTables.keyof().options;
+    input = {
+      ...parsed.data,
+      formatVersion: backupFormat,
+      data: {
+        ...parsed.data.data,
+        ...Object.fromEntries(keys.map((key) => [key, []])),
+      },
+      counts: {
+        ...parsed.data.counts,
+        ...Object.fromEntries(keys.map((key) => [key, 0])),
+      },
+    };
   }
   const result = schema.safeParse(input);
   if (!result.success) {
@@ -253,6 +538,10 @@ export function validateBackup(input: unknown): Backup {
   let tree;
   try {
     tree = indexTasks(d.nodes);
+    checkEdges(d.nodes, d.dependencies);
+    d.batches.forEach((x, i) =>
+      requireValid(projects.has(x.projectId), "batches." + i),
+    );
   } catch (e) {
     throw new BackupError(String(e));
   }
@@ -319,9 +608,27 @@ export function validateBackup(input: unknown): Backup {
       primary.add(m.projectId);
     }
   });
+  const replaced = new Set<string>(),
+    byEvent = new Map(d.events.map((e) => [e.id, e]));
   const keys = new Set<string>();
   d.events.forEach((e, i) => {
     const m = metrics.get(e.metricId);
+    if (e.nodeId)
+      requireValid(
+        nodes.get(e.nodeId)?.projectId === e.projectId,
+        "events." + i + ".nodeId",
+      );
+    if (e.replacesId) {
+      const old = byEvent.get(e.replacesId);
+      requireValid(
+        old?.deletedAt &&
+          old.metricId === e.metricId &&
+          !replaced.has(old.id) &&
+          old.id !== e.id,
+        "events." + i + ".replacesId",
+      );
+      replaced.add(old.id);
+    }
     requireValid(m?.projectId === e.projectId, "events." + i + ".metricId");
     requireValid(
       (m.aggregation === "SUM") === (e.operation === "ADD"),
@@ -359,5 +666,351 @@ export function validateBackup(input: unknown): Backup {
       "logs." + i + ".sessionId",
     );
   });
+  const activities = new Map(d.activities.map((a) => [a.id, a])),
+    sources = new Set<string>(),
+    links = new Set<string>(),
+    totals = new Map<string, number>();
+  d.activities.forEach((a, i) => {
+    const path = "activities." + i;
+    if (a.projectId) requireValid(projects.has(a.projectId), path);
+    if (a.eventId)
+      requireValid(
+        byEvent.get(a.eventId)?.projectId === a.projectId,
+        path + ".eventId",
+      );
+    if (a.source === "TIMER") {
+      const s = a.sourceSessionId && sessions.get(a.sourceSessionId);
+      requireValid(
+        s &&
+          s.phase === "FOCUS" &&
+          s.endedAt &&
+          s.startedAt === a.startedAt &&
+          s.endedAt === a.endedAt &&
+          s.durationSeconds === a.durationSeconds &&
+          s.projectId === a.projectId &&
+          !sources.has(s.id),
+        path + ".sourceSessionId",
+      );
+      sources.add(s.id);
+    } else
+      requireValid(
+        !a.sourceSessionId &&
+          ((!a.startedAt && !a.endedAt) ||
+            (a.startedAt &&
+              a.endedAt &&
+              Date.parse(a.endedAt) - Date.parse(a.startedAt) ===
+                a.durationSeconds * 1000)),
+        path + ".durationSeconds",
+      );
+  });
+  for (const s of d.sessions)
+    if (!s.deletedAt && s.endedAt && s.phase === "FOCUS")
+      requireValid(sources.has(s.id), "activities.sourceSessionId");
+  d.allocations.forEach((r, i) => {
+    const a = activities.get(r.activityId),
+      path = "allocations." + i;
+    requireValid(
+      a &&
+        a.projectId === r.projectId &&
+        nodes.get(r.taskId)?.projectId === r.projectId,
+      path,
+    );
+    if (r.deletedAt) return;
+    const key = r.activityId + r.taskId,
+      total = (totals.get(r.activityId) ?? 0) + r.allocatedDurationSeconds;
+    requireValid(
+      !links.has(key) && total <= a.durationSeconds,
+      path + "：重复或超额分配",
+    );
+    links.add(key);
+    totals.set(r.activityId, total);
+  });
+  for (const [i, r] of d.logs.entries()) {
+    if (r.activityId) {
+      const a = activities.get(r.activityId);
+      requireValid(
+        a &&
+          a.projectId === r.projectId &&
+          (!r.sessionId || a.sourceSessionId === r.sessionId) &&
+          (!r.nodeId ||
+            d.allocations.some(
+              (part) => part.activityId === a.id && part.taskId === r.nodeId,
+            )),
+        "logs." + i + ".activityId",
+      );
+    }
+  }
+  const rounds = new Set<string>();
+  for (const [i, r] of d.reviews.entries()) {
+    const o = d.occurrences.find((o) => o.id === r.occurrenceId);
+    const key = r.occurrenceId + "/" + r.round;
+    requireValid(
+      o &&
+        o.projectId === r.projectId &&
+        o.taskId === r.taskId &&
+        o.history[r.round - 1]?.completedAt === r.completedAt &&
+        !rounds.has(key),
+      "reviews." + i,
+    );
+    rounds.add(key);
+  }
+  const goals = new Map(d.goals.map((g) => [g.id, g]));
+  const goalLinks = new Set<string>(),
+    historyKeys = new Set<string>();
+  for (const g of d.goals) {
+    requireValid(
+      !g.categoryId || categories.has(g.categoryId),
+      "goals.categoryId",
+    );
+    requireValid(
+      !g.parentGoalId ||
+        (g.deletedAt
+          ? goals.has(g.parentGoalId)
+          : validGoalParent(g, goals.get(g.parentGoalId))),
+      "goals.parentGoalId",
+      "父目标无效",
+    );
+    requireValid(
+      !g.metricId ||
+        d.metrics.some(
+          (m) =>
+            m.id === g.metricId &&
+            d.goalProjects.some(
+              (l) => l.goalId === g.id && l.projectId === m.projectId,
+            ),
+        ),
+      "goals.metricId",
+    );
+  }
+  for (const l of d.goalProjects) {
+    const key = l.goalId + "/" + l.projectId;
+    requireValid(
+      goals.has(l.goalId) &&
+        (l.deletedAt || !goals.get(l.goalId)?.deletedAt) &&
+        projects.has(l.projectId) &&
+        !goalLinks.has(key) &&
+        (!l.metricId ||
+          d.metrics.some(
+            (m) => m.id === l.metricId && m.projectId === l.projectId,
+          )),
+      "goalProjects",
+    );
+    goalLinks.add(key);
+  }
+  for (const h of d.goalHistory) {
+    const goal = goals.get(h.goalId),
+      key = h.goalId + "/" + h.goalVersion;
+    requireValid(
+      goal &&
+        BigInt(goal.version) >= BigInt(h.goalVersion) &&
+        !historyKeys.has(key),
+      "goalHistory",
+    );
+    historyKeys.add(key);
+  }
+  const rules = new Map(d.recurrenceRules.map((r) => [r.id, r]));
+  const ruleKeys = new Set<string>(),
+    executionKeys = new Set<string>();
+  for (const r of d.recurrenceRules) {
+    const key = r.taskId + "/" + r.effectiveOn;
+    requireValid(
+      nodes.get(r.taskId)?.projectId === r.projectId && !ruleKeys.has(key),
+      "recurrenceRules",
+    );
+    ruleKeys.add(key);
+  }
+  for (const e of d.recurringExecutions) {
+    const rule = rules.get(e.ruleId);
+    const key = e.taskId + "/" + e.activityId;
+    requireValid(
+      rule &&
+        rule.taskId === e.taskId &&
+        rule.projectId === e.projectId &&
+        rule.effectiveOn <= e.creditDate &&
+        (!rule.endsOn || e.creditDate <= rule.endsOn) &&
+        e.periodStart <= e.creditDate &&
+        (!e.activityId ||
+          (activities.get(e.activityId)?.projectId === e.projectId &&
+            (e.deletedAt || !executionKeys.has(key)))),
+      "recurringExecutions",
+    );
+    if (!e.deletedAt && e.activityId) executionKeys.add(key);
+  }
+  requireValid(
+    new Set(d.budgetTemplates.map((r) => r.effectiveOn)).size ===
+      d.budgetTemplates.length,
+    "budgetTemplates",
+  );
+  requireValid(
+    new Set(d.budgetOverrides.map((r) => r.date)).size ===
+      d.budgetOverrides.length,
+    "budgetOverrides",
+  );
+  const planIds = new Map(d.planItems.map((p) => [p.id, p])),
+    slots = new Set<string>(),
+    transfers = new Set<string>();
+  for (const p of d.planItems) {
+    const previous = p.movedFromId && planIds.get(p.movedFromId);
+    const slot = p.date + "/" + p.position;
+    requireValid(
+      nodes.get(p.taskId)?.projectId === p.projectId &&
+        !slots.has(slot) &&
+        (!p.movedFromId ||
+          (previous &&
+            previous.status === "MOVED" &&
+            previous.movedTo === p.date &&
+            previous.taskId === p.taskId &&
+            previous.date < p.date &&
+            !transfers.has(previous.id))),
+      "planItems",
+    );
+    slots.add(slot);
+    if (p.movedFromId) transfers.add(p.movedFromId);
+  }
+  requireValid(
+    d.planItems.every((p) => p.status !== "MOVED" || transfers.has(p.id)),
+    "planItems.movedTo",
+  );
+  const activeTasks = d.planItems.filter(
+    (p) => p.status !== "MOVED" && p.status !== "CANCELLED",
+  );
+  requireValid(
+    new Set(activeTasks.map((p) => p.date + "/" + p.taskId)).size ===
+      activeTasks.length,
+    "planItems.taskId",
+  );
+  for (const r of d.reflections) {
+    requireValid(
+      (!r.projectId || projects.has(r.projectId)) &&
+        (!r.goalId || goals.has(r.goalId)) &&
+        r.snapshot.activityIds.every((key) => activities.has(key)) &&
+        r.snapshot.taskIds.every((key) => nodes.has(key)) &&
+        r.snapshot.planIds.every((key) => planIds.has(key)) &&
+        r.snapshot.executionIds.every((key) =>
+          d.recurringExecutions.some((e) => e.id === key),
+        ) &&
+        r.snapshot.projects.every((p) => projects.has(p.id)) &&
+        r.snapshot.goals.every((g) => goals.has(g.id)) &&
+        r.snapshot.metrics.every(
+          (m) =>
+            d.metrics.some(
+              (x) => x.id === m.id && x.projectId === m.projectId,
+            ) &&
+            m.eventIds.every((key) =>
+              d.events.some(
+                (event) => event.id === key && event.metricId === m.id,
+              ),
+            ),
+        ),
+      "reflections",
+    );
+  }
   return result.data;
 }
+
+export type Metric = z.output<typeof metric>;
+export const metricInput = metric
+  .pick({
+    name: true,
+    unit: true,
+    metricType: true,
+    metricRole: true,
+    aggregation: true,
+    inputMode: true,
+    targetValue: true,
+    isPrimary: true,
+  })
+  .refine(
+    (m) => {
+      const tally = [
+        "COUNT",
+        "DURATION",
+        "TASK",
+        "MILESTONE",
+        "CHAPTER",
+      ].includes(m.metricType);
+      if ((m.aggregation === "SUM") !== tally) return false;
+      if (m.inputMode === "TASKS")
+        return (
+          ["TASK", "MILESTONE"].includes(m.metricType) &&
+          m.metricRole === "COMPLETION"
+        );
+      if (m.inputMode === "TIMER")
+        return (
+          m.metricType === "DURATION" &&
+          m.metricRole === "INVESTMENT" &&
+          ["秒", "分钟"].includes(m.unit)
+        );
+      return (
+        !["TASK", "MILESTONE"].includes(m.metricType) &&
+        !(m.metricType === "DURATION" && m.metricRole === "MASTERY") &&
+        !(
+          m.metricType === "PERCENT" &&
+          m.targetValue &&
+          Number(m.targetValue) > 100
+        )
+      );
+    },
+    { message: "请检查指标类型、来源、单位和聚合方式" },
+  );
+export type MetricInput = z.input<typeof metricInput>;
+
+export const eventInput = tables.shape.events.element.pick({
+  id: true,
+  metricId: true,
+  value: true,
+  occurredAt: true,
+  operation: true,
+  nodeId: true,
+  sourceKey: true,
+  note: true,
+  replacesId: true,
+});
+export type EventInput = z.input<typeof eventInput>;
+export type ProgressEvent = z.output<typeof tables.shape.events.element>;
+
+export const quickInput = activitySchema
+  .pick({
+    id: true,
+    projectId: true,
+    logDate: true,
+    durationSeconds: true,
+    content: true,
+    memo: true,
+    startedAt: true,
+    endedAt: true,
+  })
+  .extend({
+    allocations: z.array(
+      allocationSchema.pick({
+        id: true,
+        taskId: true,
+        allocatedDurationSeconds: true,
+      }),
+    ),
+    event: eventInput.optional(),
+    metricVersion: z.string().optional(),
+  })
+  .refine((a) => a.content.trim() || a.durationSeconds > 0 || a.event, {
+    message: "请填写内容或时长",
+  });
+export type QuickInput = z.input<typeof quickInput>;
+
+export type Session = z.output<typeof session>;
+export const timerInput = z
+  .strictObject(session.shape)
+  .pick({
+    id: true,
+    projectId: true,
+    nodeId: true,
+    timerMode: true,
+    phase: true,
+    plannedSeconds: true,
+  })
+  .refine(
+    (s) =>
+      (s.timerMode === "STOPWATCH") === (s.plannedSeconds === null) &&
+      (!s.nodeId || s.projectId !== null) &&
+      (s.phase !== "BREAK" || s.timerMode === "POMODORO"),
+  );
+export type TimerInput = z.input<typeof timerInput>;

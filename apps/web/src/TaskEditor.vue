@@ -76,7 +76,7 @@ function submit() {
         >
       </div>
       <small v-if="execution === 'RECURRING'"
-        >仅保存重复任务定义，周期执行尚未开放。不能添加子任务。</small
+        >保存后可到周期任务设置执行规则。重复任务须为叶子。</small
       >
       <label>说明<textarea v-model="description" rows="2" /></label>
       <label

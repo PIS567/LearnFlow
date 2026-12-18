@@ -29,6 +29,9 @@ const router = useRouter(),
   ws = shallowRef<Workspace>(),
   rows = shallowRef<LearningProject[]>([]),
   categories = shallowRef<LearningCategory[]>([]);
+import ProgressMeter from "./ProgressMeter.vue";
+const summaries =
+  shallowRef<Awaited<ReturnType<Workspace["overview"]["library"]>>>();
 const ready = ref(false),
   loadError = ref(false),
   busy = ref(false),
@@ -40,13 +43,15 @@ async function load() {
   loadError.value = false;
   try {
     const workspace = ws.value ?? (await openWorkspace());
-    const [projects, cats] = await Promise.all([
+    const [projects, cats, info] = await Promise.all([
       workspace.projects.list("all"),
       workspace.categories.list(),
+      workspace.overview.library(),
     ]);
     if (ticket !== generation) return;
     ws.value = workspace;
     rows.value = projects;
+    summaries.value = info;
     categories.value = cats;
     ready.value = true;
   } catch {
@@ -70,7 +75,11 @@ const ordered = computed(() => {
       )
     : list.sort(
         (a, b) =>
-          b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+          (summaries.value?.get(b.id)?.last ?? "").localeCompare(
+            summaries.value?.get(a.id)?.last ?? "",
+          ) ||
+          b.createdAt.localeCompare(a.createdAt) ||
+          a.id.localeCompare(b.id),
       );
 });
 const byId = computed(() => new Map(categories.value.map((c) => [c.id, c])));
@@ -176,13 +185,18 @@ async function change(
         <h1 ref="heading" id="projects-title" tabindex="-1">学习项目</h1>
         <p v-if="ready">{{ ordered.length }} 个项目</p>
       </div>
-      <button
-        class="primary"
-        :disabled="!ready || loadError"
-        @click="open('form')"
-      >
-        <Plus aria-hidden="true" :size="18" />新建项目
-      </button>
+      <div class="actions">
+        <RouterLink class="action-link" to="/route-import"
+          >导入学习路线</RouterLink
+        >
+        <button
+          class="primary"
+          :disabled="!ready || loadError"
+          @click="open('form')"
+        >
+          <Plus aria-hidden="true" :size="18" />新建项目
+        </button>
+      </div>
     </header>
     <p v-if="loadError" role="alert" class="error">
       项目读取失败。<button class="secondary" @click="load">重试</button>
@@ -271,7 +285,11 @@ async function change(
             }}</RouterLink>
           </h2>
           <p v-if="p.goal">{{ p.goal }}</p>
-          <small>主指标未设置 · 暂无学习记录</small>
+          <ProgressMeter
+            v-if="summaries?.get(p.id)?.main"
+            :item="summaries.get(p.id)!.main!"
+          /><small v-else>主指标未设置</small>
+          <small>{{ summaries?.get(p.id)?.last || "暂无学习记录" }}</small>
           <details class="actions">
             <summary :aria-label="p.title + '的更多操作'">更多操作</summary>
             <div>
