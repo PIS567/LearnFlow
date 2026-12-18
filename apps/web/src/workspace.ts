@@ -2,6 +2,14 @@ import { resolveInstallation } from "./theme";
 import { ref } from "vue";
 import {
   BackupService,
+  GoalService,
+  RecurringService,
+  BudgetService,
+  PlannerService,
+  AnalysisService,
+  ReflectionService,
+  CsvService,
+  RouteImportService,
   MetricService,
   OverviewService,
   JournalService,
@@ -38,6 +46,18 @@ export async function openWorkspace() {
   );
   resolveInstallation(identity.organicDefault);
   return {
+    csv: new CsvService(storage, identity.workspaceId),
+    routeImport: new RouteImportService(storage, identity, environment),
+    goals: new GoalService(storage, identity.workspaceId, environment),
+    recurring: new RecurringService(storage, identity.workspaceId, environment),
+    budget: new BudgetService(storage, identity.workspaceId, environment),
+    planner: new PlannerService(storage, identity.workspaceId, environment),
+    analysis: new AnalysisService(storage, identity.workspaceId, environment),
+    reflections: new ReflectionService(
+      storage,
+      identity.workspaceId,
+      environment,
+    ),
     timer: new TimerService(storage, identity.workspaceId, environment),
     journal: new JournalService(storage, identity.workspaceId, environment),
     overview: new OverviewService(storage, identity.workspaceId, environment),

@@ -4,6 +4,7 @@ import type { BackupService } from "@learnflow/core";
 import { BackupError } from "@learnflow/schemas";
 import { openWorkspace, reloadWorkspace } from "./workspace";
 import GlassModal from "./GlassModal.vue";
+import CsvExport from "./CsvExport.vue";
 defineEmits<{ close: [] }>();
 const busy = ref(false),
   error = ref(""),
@@ -23,6 +24,15 @@ const labels = {
   events: "事件",
   sessions: "计时",
   logs: "日志",
+  goals: "目标",
+  goalProjects: "目标项目关联",
+  goalHistory: "目标历史",
+  recurrenceRules: "周期规则",
+  recurringExecutions: "周期执行",
+  budgetTemplates: "周预算模板",
+  budgetOverrides: "单日预算",
+  planItems: "每日计划",
+  reflections: "学习复盘",
 };
 async function run(work: () => Promise<void>) {
   if (busy.value) return;
@@ -117,6 +127,7 @@ function restore() {
       </button>
     </div>
     <template v-else>
+      <CsvExport />
       <p>导出本机学习数据和删除历史。JSON 文件未加密，请妥善保存。</p>
       <button class="secondary" :disabled="busy" @click="download">
         导出 JSON 备份

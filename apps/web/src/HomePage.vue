@@ -15,6 +15,7 @@ import { openWorkspace } from "./workspace";
 import { duration, problem, localDate } from "./record-utils";
 import ProgressMeter from "./ProgressMeter.vue";
 import RecordDialog from "./RecordDialog.vue";
+import DailyPlan from "./DailyPlan.vue";
 const model = shallowRef<Awaited<ReturnType<OverviewService["read"]>>>(),
   error = ref(""),
   feedback = ref(""),
@@ -66,6 +67,9 @@ onUnmounted(() => {
       <div class="line quiet">
         {{ model?.today }}
         <RouterLink class="action-link" to="/categories">学习类别</RouterLink>
+        <RouterLink class="action-link" to="/recurring">周期任务</RouterLink>
+        <RouterLink class="action-link" to="/analysis">学习分析</RouterLink>
+        <RouterLink class="action-link" to="/reviews">学习复盘</RouterLink>
       </div>
     </header>
     <p v-if="error" role="alert">
@@ -113,6 +117,7 @@ onUnmounted(() => {
           </div>
         </div>
       </section>
+      <DailyPlan :date="model.today" @recorded="load" />
       <div class="duo">
         <section class="panel flow work">
           <div class="line spread">

@@ -8,6 +8,7 @@ import {
   NotebookPen,
   Library,
   Timer,
+  Target,
   Palette,
   PanelLeft,
 } from "@lucide/vue";
@@ -16,6 +17,7 @@ import ThemeDialog from "./ThemeDialog.vue";
 const route = useRoute();
 const nav = [
   { path: "/", name: "首页", icon: House },
+  { path: "/goals", name: "目标", icon: Target },
   { path: "/projects", name: "项目", icon: Library },
   { path: "/focus", name: "专注", icon: Timer },
   { path: "/records", name: "记录", icon: NotebookPen },
@@ -47,10 +49,12 @@ const settings = ref(false),
       :class="{
         current:
           route.path === item.path ||
+          (item.path === '/goals' && route.name === 'goal') ||
           (item.path === '/projects' && route.name === 'project'),
       }"
       :aria-current="
-        item.path === '/projects' && route.name === 'project'
+        (item.path === '/projects' && route.name === 'project') ||
+        (item.path === '/goals' && route.name === 'goal')
           ? 'location'
           : undefined
       "

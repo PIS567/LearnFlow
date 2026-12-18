@@ -1,5 +1,6 @@
 import {
   decodeCategory,
+  backupFormat,
   backupTables,
   BackupError,
   validateBackup,
@@ -37,7 +38,7 @@ export class BackupService {
       backupTables.map((k) => [k, data[k].length]),
     );
     const backup = validateBackup({
-      formatVersion: 6,
+      formatVersion: backupFormat,
       exportedAt: this.now(),
       workspaceId: this.workspaceId,
       counts,

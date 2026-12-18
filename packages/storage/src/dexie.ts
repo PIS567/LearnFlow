@@ -161,6 +161,30 @@ export class DexieStorage implements ProjectStorage, BackupStorage {
           );
       });
     this.db.version(7).stores({ reviews: "id,[workspaceId+live]" });
+    this.db.version(8).stores({
+      goals: "id,[workspaceId+live],[workspaceId+data.parentGoalId]",
+      goalProjects:
+        "id,[workspaceId+live],&[workspaceId+data.goalId+data.projectId]",
+      goalHistory:
+        "id,[workspaceId+live],&[workspaceId+data.goalId+data.goalVersion]",
+    });
+    this.db.version(9).stores({
+      recurrenceRules:
+        "id,[workspaceId+live],&[workspaceId+data.taskId+data.effectiveOn]",
+      recurringExecutions:
+        "id,[workspaceId+live],[workspaceId+data.taskId+data.periodStart]",
+    });
+    this.db.version(10).stores({
+      budgetTemplates: "id,[workspaceId+live],&[workspaceId+data.effectiveOn]",
+      budgetOverrides: "id,[workspaceId+live],&[workspaceId+data.date]",
+    });
+    this.db.version(11).stores({
+      planItems:
+        "id,[workspaceId+live],[workspaceId+data.date],[workspaceId+data.taskId]",
+    });
+    this.db.version(12).stores({
+      reflections: "id,[workspaceId+live],[workspaceId+data.start]",
+    });
   }
   private readonly notify;
   async initialize(

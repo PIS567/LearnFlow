@@ -185,13 +185,18 @@ async function change(
         <h1 ref="heading" id="projects-title" tabindex="-1">学习项目</h1>
         <p v-if="ready">{{ ordered.length }} 个项目</p>
       </div>
-      <button
-        class="primary"
-        :disabled="!ready || loadError"
-        @click="open('form')"
-      >
-        <Plus aria-hidden="true" :size="18" />新建项目
-      </button>
+      <div class="actions">
+        <RouterLink class="action-link" to="/route-import"
+          >导入学习路线</RouterLink
+        >
+        <button
+          class="primary"
+          :disabled="!ready || loadError"
+          @click="open('form')"
+        >
+          <Plus aria-hidden="true" :size="18" />新建项目
+        </button>
+      </div>
     </header>
     <p v-if="loadError" role="alert" class="error">
       项目读取失败。<button class="secondary" @click="load">重试</button>

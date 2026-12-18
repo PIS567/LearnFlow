@@ -169,6 +169,7 @@ async function fixture(page: Page, version: number) {
             "installation",
             "categories",
             "projects",
+            ...(version >= 70 ? ["reviews"] : []),
             ...(version >= 60 ? ["activities", "allocations"] : []),
             ...(version >= 50 ? ["dependencies", "batches"] : []),
             ...(version >= 40 ? ["occurrences"] : []),
@@ -252,7 +253,7 @@ async function snapshot(page: Page) {
       }),
   );
 }
-for (const version of [10, 20, 30, 40, 50, 60])
+for (const version of [10, 20, 30, 40, 50, 60, 70])
   test(
     "blocked upgrade and reopen from " + version,
     async ({ page, context }) => {
@@ -272,7 +273,7 @@ for (const version of [10, 20, 30, 40, 50, 60])
         "glass-light",
       );
       const upgraded = await snapshot(next);
-      expect(upgraded).toMatchObject({ version: 70, rows });
+      expect(upgraded).toMatchObject({ version: 120, rows });
       await next.reload();
       await expect(
         next.getByText("阅读", { exact: true }).first(),
@@ -280,7 +281,7 @@ for (const version of [10, 20, 30, 40, 50, 60])
       expect(await snapshot(next)).toEqual(upgraded);
     },
   );
-for (const from of [10, 20, 30, 40, 50, 60])
+for (const from of [10, 20, 30, 40, 50, 60, 70])
   test(
     "abort after DDL preserves original schema and rows, then retry from " +
       from,
@@ -302,6 +303,7 @@ for (const from of [10, 20, 30, 40, 50, 60])
                 40: "dependencies",
                 50: "activities",
                 60: "reviews",
+                70: "goalHistory",
               }[from] &&
             !sessionStorage.failed
           ) {
@@ -317,7 +319,7 @@ for (const from of [10, 20, 30, 40, 50, 60])
       await next.getByText("刷新重试").click();
       await expect
         .poll(() => snapshot(next))
-        .toMatchObject({ version: 70, rows });
+        .toMatchObject({ version: 120, rows });
     },
   );
 async function download(page: Page) {
@@ -353,7 +355,7 @@ test("upgrade, export and restore into an isolated profile with rollback and rep
   expect(before.workspaceId).not.toBe(source.workspaceId);
   for (const [bad, reason] of [
     [text.slice(0, -4), "JSON"],
-    [text.replace('"formatVersion":6', '"formatVersion":99'), "formatVersion"],
+    [text.replace('"formatVersion":7', '"formatVersion":99'), "formatVersion"],
     [
       text.replace(
         '"metricId":"' + source.data.metrics[0].id + '"',

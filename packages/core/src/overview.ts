@@ -1,36 +1,15 @@
 import type { ProjectStorage } from "@learnflow/storage";
 import type { EntityId, WorkspaceId } from "@learnflow/shared-types";
-import type { Session } from "@learnflow/schemas";
 import { history } from "./learning";
 import { progress, summarize } from "./progress";
 import { visibleTasks } from "./derived";
-import { businessDay, instant, TimerService, clock } from "./timer";
+import { businessDay, TimerService, clock } from "./timer";
+import { activityDays } from "./activity-days";
 import type { Environment } from "./metrics";
 function shift(day: string, n: number) {
   const d = new Date(day + "T12:00:00");
   d.setDate(d.getDate() + n);
   return businessDay(d.toISOString());
-}
-// Carry millisecond remainders across pauses and day boundaries. Never round each slice independently.
-export function dailySeconds(intervals: Session["intervals"]) {
-  const map = new Map<string, number>();
-  let carry = 0;
-  for (const { start, end } of intervals) {
-    if (!end) continue;
-    let cursor = Date.parse(start);
-    const stop = Date.parse(end);
-    while (cursor < stop) {
-      const d = new Date(cursor);
-      d.setHours(24, 0, 0, 0);
-      const next = Math.min(stop, d.getTime());
-      const day = businessDay(instant(cursor));
-      carry += next - cursor;
-      map.set(day, (map.get(day) ?? 0) + Math.floor(carry / 1000));
-      carry %= 1000;
-      cursor = next;
-    }
-  }
-  return map;
 }
 export class OverviewService {
   constructor(
@@ -95,11 +74,7 @@ export class OverviewService {
           ? bySession.get(a.sourceSessionId)
           : undefined;
         if (!a.durationSeconds) continue;
-        const slices = s
-          ? dailySeconds(s.intervals)
-          : a.startedAt && a.endedAt
-            ? dailySeconds([{ start: a.startedAt, end: a.endedAt }])
-            : new Map([[a.logDate, a.durationSeconds]]);
+        const slices = activityDays(a, s);
         for (const [day, value] of slices)
           totals.set(day, (totals.get(day) ?? 0) + value);
         if (s) {

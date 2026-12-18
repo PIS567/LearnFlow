@@ -171,3 +171,24 @@ Vitest 68 项通过。工作台验证跨日余数、多任务去重、25 分钟�
 ## 2026-12-16 · DEV-021 独立验证
 
 V0.1 本机验收通过。pnpm check 通过格式、ESLint、类型检查及 70 项 Vitest 测试。pnpm test:e2e 构建成功，Playwright 1.65.2 在 Chromium 159.0.8154.6 通过 44 项，使用相同生产产物在 Microsoft Edge 159.0.4402.55 通过 44 项。两次均无跳过。移动端覆盖浏览器视口与键盘操作，实体设备仍待试用。
+
+## V0.2 学习效率增强版验收
+
+V0.1 本地封存为 `eb45bda`。V0.2 在 Windows 及中国标准时间设备上验证，Node.js 26.13.1，pnpm 11.25.0，Playwright 1.65.2。pnpm 启动器使用的内置 Node 24.22.3 会产生 engine 警告，项目命令实际使用的 Node 为 26.13.1。所有数据库演练使用隔离浏览器配置。
+
+`pnpm check` 通过格式、ESLint、类型检查和 80 项 Vitest 测试。`pnpm test:e2e --workers 4` 完成生产构建，Chromium 159.0.8154.6 通过 50 项。使用同一生产构建在 Microsoft Edge 159.0.4402.55 运行 Playwright，50 项通过。两轮均无跳过。
+
+| 阶段 | 主要修改与存储 | 验收证据 |
+| --- | --- | --- |
+| DEV-021 基线 | 保留原本机实现，封存 Dexie v7 和 JSON v6 | 封存前重新执行 70 项 Vitest、44 项 Chromium 测试 |
+| DEV-035 目标 | [目标模型](../../packages/schemas/src/goal.ts)、[目标服务](../../packages/core/src/goals.ts)、[目标页面](../../apps/web/src/GoalsPage.vue)。Dexie v8 | [单元测试](../../tests/unit/goals.test.ts)覆盖非法层级、日期、权重、混合单位、项目多对多及陈旧修订。[目标端到端测试](../../tests/e2e/goals.spec.ts)离线重开确认子目标保留 |
+| DEV-033 周期 | [周期规则](../../packages/schemas/src/recurrence.ts)、[周期服务](../../packages/core/src/recurring.ts)、[周期页面](../../apps/web/src/RecurringPage.vue)。Dexie v9 | [业务测试](../../tests/unit/efficiency.test.ts)验证跨时区归日、补做、重试、超额、短月、撤回和未来修订。浏览器重开保留执行 2 次、目标 1 次、超额 1 次 |
+| DEV-036 预算 | [预算服务](../../packages/core/src/budget.ts)、[预算表单](../../apps/web/src/BudgetDialog.vue)。Dexie v10 | 周模板 45 分钟、休息覆盖 0 分钟、撤销覆盖后回到 45。实际学习可超预算 |
+| DEV-037 计划 | [计划服务](../../packages/core/src/planner.ts)、[首页计划](../../apps/web/src/DailyPlan.vue)。Dexie v11 | 推荐排除等待前置任务，确认前没有计划，双次确认和双次改期各提交一次。30 分钟计划与 15 分钟实际独立显示 |
+| DEV-038 日历、DEV-031 分析 | [区间读模型](../../packages/core/src/analysis.ts)、[日历](../../apps/web/src/CalendarPage.vue)与[分析](../../apps/web/src/AnalysisPage.vue) | 断网从工作台补记、结算，日历打开原活动，分析核对 15 分钟实际及同日计划。跨午夜计时口径复用已有固定样本 |
+| DEV-039 复盘 | [快照服务](../../packages/core/src/reflections.ts)、[复盘页](../../apps/web/src/ReviewsPage.vue)。Dexie v12 | 源记录变化后历史数据冻结，编辑主观文字保留快照。含计划、活动、目标关联和复盘的 v7 备份恢复后可复查 |
+| DEV-029 CSV | [导出服务](../../packages/core/src/csv.ts)、[数据管理导出](../../apps/web/src/CsvExport.vue)。无新表 | 字节级校验 UTF-8 BOM、中文、换行、双引号与公式形态文本，浏览器下载项目文件 |
+| DEV-022、023 路线 | [格式校验](../../packages/schemas/src/learning-plan.ts)、[事务导入](../../packages/core/src/route-import.ts)、[导入页](../../apps/web/src/RouteImportPage.vue)。复用批次表 | 校验非法版本、重复、层级与前置形成的执行环。末笔回执失败时项目和指标回滚。浏览器从文件导入，修订后预览，重复导入受阻 |
+| DEV-040 升级和整体验收 | [旧库专项](../../tests/e2e/upgrade.spec.ts)、[备份用例](../../tests/unit/backup.test.ts)、[V0.2 端到端](../../tests/e2e/efficiency.spec.ts) | 模拟打开旧库造成阻塞、升级中断回滚、刷新重试与隔离恢复。确认 JSON v1 至 v6 可读取，v7 恢复保留 V0.2 关联和快照 |
+
+验收范围为本地 Web。手机与平板使用浏览器视口模拟。未进行实体设备、读屏软件、Safari 或 Firefox 验证，未推送或部署。

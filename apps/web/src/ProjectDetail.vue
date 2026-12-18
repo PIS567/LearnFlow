@@ -220,6 +220,10 @@ watch(() => props.id, load, { immediate: true });
               <dt v-if="project.description">说明</dt>
               <dd>{{ project.description }}</dd>
             </dl>
+            <RouterLink
+              :to="{ path: '/reviews', query: { project: project.id } }"
+              >撰写项目阶段复盘</RouterLink
+            >
           </div>
         </section>
         <TaskTree

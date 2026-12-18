@@ -71,3 +71,28 @@ export function aggregate(
     reached: goal > 0n && sum >= goal,
   };
 }
+
+export function goalRatio(actual: string | null, target: string | null) {
+  if (actual === null || target === null || scaled(target) <= 0n) return null;
+  return Number(round(scaled(actual) * 10000n, scaled(target))) / 100;
+}
+
+export function sumGoalValues(values: string[]) {
+  return values.length
+    ? display(values.reduce((sum, value) => sum + scaled(value), 0n))
+    : null;
+}
+
+export function goalWeightedPercent(
+  shares: { percent: number; weight: number }[],
+) {
+  const total = shares.reduce((sum, share) => sum + share.weight, 0);
+  const earned = shares.reduce(
+    (sum, share) =>
+      sum +
+      Math.round(Math.min(100, Math.max(0, share.percent)) * 100) *
+        share.weight,
+    0,
+  );
+  return Math.round(earned / total) / 100;
+}

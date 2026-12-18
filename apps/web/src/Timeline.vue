@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, computed, watch } from "vue";
+import { useRoute } from "vue-router";
 import type { Activity, Journal, Review } from "@learnflow/schemas";
 import type { LearningService } from "@learnflow/core";
 import type { EntityId } from "@learnflow/shared-types";
@@ -19,6 +20,17 @@ const names = shallowRef(new Map<string, string>()),
   keyword = ref(""),
   issue = ref(""),
   editor = shallowRef<{ log?: Journal; activity?: Activity }>();
+const route = useRoute();
+const activity = ref("");
+watch(
+  () => [route.query.date, route.query.activity],
+  ([day, id]) => {
+    if (props.projectId) return;
+    if (typeof day === "string") date.value = day;
+    activity.value = typeof id === "string" ? id : "";
+  },
+  { immediate: true },
+);
 import GlassModal from "./GlassModal.vue";
 import { newId } from "./workspace";
 import type { TaskRow } from "@learnflow/core";
@@ -115,6 +127,7 @@ const list = computed(() => {
   return data
     .filter(
       (r) =>
+        (!activity.value || r.id === activity.value) &&
         (!date.value || r.day === date.value) &&
         [
           r.body,
@@ -176,6 +189,7 @@ function done() {
       <label>按日期筛选<input v-model="date" type="date" /></label
       ><label>搜索记录<input v-model="keyword" type="search" /></label>
     </div>
+    <button v-if="activity" @click="activity = ''">查看所有学习记录</button>
     <p v-if="issue" role="alert">
       {{ issue }}<button class="secondary" @click="load">重试</button>
     </p>

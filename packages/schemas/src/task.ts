@@ -267,7 +267,10 @@ export const batchSchema = z.strictObject({
 export type Batch = z.input<typeof batchSchema>;
 export function checkEdges(
   nodes: Pick<TaskDto, "projectId" | "id" | "title" | "executionMode">[],
-  edges: Edge[],
+  edges: Pick<
+    Edge,
+    "nodeId" | "prerequisiteNodeId" | "projectId" | "deletedAt"
+  >[],
 ) {
   const byId = new Map(nodes.map((n) => [n.id, n])),
     graph = new Map<EntityId, Set<EntityId>>();

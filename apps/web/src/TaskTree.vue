@@ -323,11 +323,16 @@ function drop(t: TaskRow) {
               >第 {{ t.depth }} 层 · {{ kinds[t.nodeType] }} ·
               {{
                 t.executionMode === "RECURRING"
-                  ? "重复 · 周期执行待开放"
+                  ? "周期任务"
                   : statuses[t.status]
               }}</small
             >
             <h3>{{ t.title }}</h3>
+            <RouterLink
+              v-if="t.executionMode === 'RECURRING'"
+              :to="{ path: '/recurring', query: { task: t.id } }"
+              >管理周期</RouterLink
+            >
             <span v-if="current === t.id" class="pill">当前位置</span>
             <span v-if="t.nodeType === 'TASK' && t.childCount">章节</span>
             <span v-if="t.blocked.length"

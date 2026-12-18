@@ -90,7 +90,7 @@ test("mobile offline tree, confirmation, reopening, keyboard sorting and archive
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(320);
   const backup = await exportData(page);
-  expect(backup.formatVersion).toBe(6);
+  expect(backup.formatVersion).toBe(7);
   expect(backup.data.occurrences).toHaveLength(2);
   expect(backup.data.occurrences.every((o) => o.history[0].reopenedAt)).toBe(
     true,

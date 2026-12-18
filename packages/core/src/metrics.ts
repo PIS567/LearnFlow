@@ -60,7 +60,7 @@ export class MetricService {
         state = await configuration(tx, projectId);
       if (state.items.length) return state;
       const template = categoryTemplateSchema.parse(p.settings.template).metric;
-      return this.change(tx, projectId, state.stamp, {
+      return this.applyIn(tx, projectId, state.stamp, {
         type: "save",
         id,
         fields: {
@@ -79,10 +79,10 @@ export class MetricService {
   }
   apply(projectId: EntityId, stamp: string, cmd: MetricCommand) {
     return this.db.transaction(this.space, (tx) =>
-      this.change(tx, projectId, stamp, cmd),
+      this.applyIn(tx, projectId, stamp, cmd),
     );
   }
-  private async change(
+  async applyIn(
     tx: ProjectTransaction,
     projectId: EntityId,
     stamp: string,

@@ -270,17 +270,44 @@ const v5Tables = v4Tables.extend({
   activities: z.array(activitySchema),
   allocations: z.array(allocationSchema),
 });
-export const tables = v5Tables.extend({
+const v6Tables = v5Tables.extend({
   logs: z.array(journalSchema),
   reviews: z.array(reviewSchema),
 });
+import {
+  goalSchema,
+  goalProjectSchema,
+  goalHistorySchema,
+  validGoalParent,
+} from "./goal";
+import { recurrenceRule, recurringExecution } from "./recurrence";
+import { budgetTemplate, budgetOverride, planItem } from "./planning";
+import { reflectionSchema } from "./reflection";
+const newTables = z.strictObject({
+  goals: z.array(goalSchema),
+  goalProjects: z.array(goalProjectSchema),
+  goalHistory: z.array(goalHistorySchema),
+  recurrenceRules: z.array(recurrenceRule),
+  recurringExecutions: z.array(recurringExecution),
+  budgetTemplates: z.array(budgetTemplate),
+  budgetOverrides: z.array(budgetOverride),
+  planItems: z.array(planItem),
+  reflections: z.array(reflectionSchema),
+});
+export const tables = v6Tables.extend(newTables.shape);
 export const backupTables = tables.keyof().options;
+export const backupFormat = 7;
 const schema = z.strictObject({
-  formatVersion: z.literal(6),
+  formatVersion: z.literal(backupFormat),
   workspaceId: workspaceIdSchema,
   exportedAt: time,
   counts: z.record(tables.keyof(), z.int().nonnegative()),
   data: tables,
+});
+const v6 = schema.extend({
+  formatVersion: z.literal(6),
+  data: v6Tables,
+  counts: z.record(v6Tables.keyof(), z.int().nonnegative()),
 });
 const v3 = schema.extend({
   formatVersion: z.literal(3),
@@ -326,10 +353,11 @@ export function validateBackup(input: unknown): Backup {
     input.formatVersion !== 3 &&
     input.formatVersion !== 4 &&
     input.formatVersion !== 5 &&
-    input.formatVersion !== 6
+    input.formatVersion !== 6 &&
+    input.formatVersion !== backupFormat
   )
     throw new BackupError(
-      "formatVersion：当前支持 v1 至 v6，请保留原件并使用支持该版本的应用。",
+      "formatVersion：当前支持 v1 至 v7，请保留原件并使用支持该版本的应用。",
     );
   if (
     input &&
@@ -422,6 +450,31 @@ export function validateBackup(input: unknown): Backup {
       formatVersion: 6,
       data: { ...old.data, reviews: [] },
       counts: { ...old.counts, reviews: 0 },
+    };
+  }
+  if (
+    input &&
+    typeof input === "object" &&
+    "formatVersion" in input &&
+    input.formatVersion === 6
+  ) {
+    const parsed = v6.safeParse(input);
+    if (!parsed.success)
+      throw new BackupError(
+        parsed.error.issues[0].path.join(".") + "：v6 字段错误",
+      );
+    const keys = newTables.keyof().options;
+    input = {
+      ...parsed.data,
+      formatVersion: backupFormat,
+      data: {
+        ...parsed.data.data,
+        ...Object.fromEntries(keys.map((key) => [key, []])),
+      },
+      counts: {
+        ...parsed.data.counts,
+        ...Object.fromEntries(keys.map((key) => [key, 0])),
+      },
     };
   }
   const result = schema.safeParse(input);
@@ -700,6 +753,157 @@ export function validateBackup(input: unknown): Backup {
       "reviews." + i,
     );
     rounds.add(key);
+  }
+  const goals = new Map(d.goals.map((g) => [g.id, g]));
+  const goalLinks = new Set<string>(),
+    historyKeys = new Set<string>();
+  for (const g of d.goals) {
+    requireValid(
+      !g.categoryId || categories.has(g.categoryId),
+      "goals.categoryId",
+    );
+    requireValid(
+      !g.parentGoalId ||
+        (g.deletedAt
+          ? goals.has(g.parentGoalId)
+          : validGoalParent(g, goals.get(g.parentGoalId))),
+      "goals.parentGoalId",
+      "父目标无效",
+    );
+    requireValid(
+      !g.metricId ||
+        d.metrics.some(
+          (m) =>
+            m.id === g.metricId &&
+            d.goalProjects.some(
+              (l) => l.goalId === g.id && l.projectId === m.projectId,
+            ),
+        ),
+      "goals.metricId",
+    );
+  }
+  for (const l of d.goalProjects) {
+    const key = l.goalId + "/" + l.projectId;
+    requireValid(
+      goals.has(l.goalId) &&
+        (l.deletedAt || !goals.get(l.goalId)?.deletedAt) &&
+        projects.has(l.projectId) &&
+        !goalLinks.has(key) &&
+        (!l.metricId ||
+          d.metrics.some(
+            (m) => m.id === l.metricId && m.projectId === l.projectId,
+          )),
+      "goalProjects",
+    );
+    goalLinks.add(key);
+  }
+  for (const h of d.goalHistory) {
+    const goal = goals.get(h.goalId),
+      key = h.goalId + "/" + h.goalVersion;
+    requireValid(
+      goal &&
+        BigInt(goal.version) >= BigInt(h.goalVersion) &&
+        !historyKeys.has(key),
+      "goalHistory",
+    );
+    historyKeys.add(key);
+  }
+  const rules = new Map(d.recurrenceRules.map((r) => [r.id, r]));
+  const ruleKeys = new Set<string>(),
+    executionKeys = new Set<string>();
+  for (const r of d.recurrenceRules) {
+    const key = r.taskId + "/" + r.effectiveOn;
+    requireValid(
+      nodes.get(r.taskId)?.projectId === r.projectId && !ruleKeys.has(key),
+      "recurrenceRules",
+    );
+    ruleKeys.add(key);
+  }
+  for (const e of d.recurringExecutions) {
+    const rule = rules.get(e.ruleId);
+    const key = e.taskId + "/" + e.activityId;
+    requireValid(
+      rule &&
+        rule.taskId === e.taskId &&
+        rule.projectId === e.projectId &&
+        rule.effectiveOn <= e.creditDate &&
+        (!rule.endsOn || e.creditDate <= rule.endsOn) &&
+        e.periodStart <= e.creditDate &&
+        (!e.activityId ||
+          (activities.get(e.activityId)?.projectId === e.projectId &&
+            (e.deletedAt || !executionKeys.has(key)))),
+      "recurringExecutions",
+    );
+    if (!e.deletedAt && e.activityId) executionKeys.add(key);
+  }
+  requireValid(
+    new Set(d.budgetTemplates.map((r) => r.effectiveOn)).size ===
+      d.budgetTemplates.length,
+    "budgetTemplates",
+  );
+  requireValid(
+    new Set(d.budgetOverrides.map((r) => r.date)).size ===
+      d.budgetOverrides.length,
+    "budgetOverrides",
+  );
+  const planIds = new Map(d.planItems.map((p) => [p.id, p])),
+    slots = new Set<string>(),
+    transfers = new Set<string>();
+  for (const p of d.planItems) {
+    const previous = p.movedFromId && planIds.get(p.movedFromId);
+    const slot = p.date + "/" + p.position;
+    requireValid(
+      nodes.get(p.taskId)?.projectId === p.projectId &&
+        !slots.has(slot) &&
+        (!p.movedFromId ||
+          (previous &&
+            previous.status === "MOVED" &&
+            previous.movedTo === p.date &&
+            previous.taskId === p.taskId &&
+            previous.date < p.date &&
+            !transfers.has(previous.id))),
+      "planItems",
+    );
+    slots.add(slot);
+    if (p.movedFromId) transfers.add(p.movedFromId);
+  }
+  requireValid(
+    d.planItems.every((p) => p.status !== "MOVED" || transfers.has(p.id)),
+    "planItems.movedTo",
+  );
+  const activeTasks = d.planItems.filter(
+    (p) => p.status !== "MOVED" && p.status !== "CANCELLED",
+  );
+  requireValid(
+    new Set(activeTasks.map((p) => p.date + "/" + p.taskId)).size ===
+      activeTasks.length,
+    "planItems.taskId",
+  );
+  for (const r of d.reflections) {
+    requireValid(
+      (!r.projectId || projects.has(r.projectId)) &&
+        (!r.goalId || goals.has(r.goalId)) &&
+        r.snapshot.activityIds.every((key) => activities.has(key)) &&
+        r.snapshot.taskIds.every((key) => nodes.has(key)) &&
+        r.snapshot.planIds.every((key) => planIds.has(key)) &&
+        r.snapshot.executionIds.every((key) =>
+          d.recurringExecutions.some((e) => e.id === key),
+        ) &&
+        r.snapshot.projects.every((p) => projects.has(p.id)) &&
+        r.snapshot.goals.every((g) => goals.has(g.id)) &&
+        r.snapshot.metrics.every(
+          (m) =>
+            d.metrics.some(
+              (x) => x.id === m.id && x.projectId === m.projectId,
+            ) &&
+            m.eventIds.every((key) =>
+              d.events.some(
+                (event) => event.id === key && event.metricId === m.id,
+              ),
+            ),
+        ),
+      "reflections",
+    );
   }
   return result.data;
 }

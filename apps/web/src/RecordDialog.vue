@@ -11,6 +11,7 @@ const props = defineProps<{
   projectId: EntityId;
   title: string;
   task?: EntityId;
+  date?: string;
   progressOnly?: boolean;
   full?: boolean;
 }>();
@@ -34,7 +35,7 @@ const rows = shallowRef<TaskRow[]>([]),
   partIds = new Map<string, EntityId>();
 const content = ref(""),
   memo = ref(""),
-  day = ref(localDate()),
+  day = ref(props.date ?? localDate()),
   metricId = ref(""),
   value = ref(""),
   busy = ref(false),

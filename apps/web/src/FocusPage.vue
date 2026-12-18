@@ -394,6 +394,13 @@ onBeforeUnmount(() => {
             {{ duration(session.durationSeconds) }} · 已保存到本机
           </p>
           <p v-if="notice" role="status">{{ notice }}</p>
+          <RouterLink
+            v-if="
+              session.phase === 'FOCUS' && chosen?.executionMode === 'RECURRING'
+            "
+            :to="{ path: '/recurring', query: { task: chosen.id } }"
+            >将本次学习计入周期任务</RouterLink
+          >
           <form v-if="feedback" class="flow" @submit.prevent="submit">
             <label
               >本次学习成果（可跳过）<textarea

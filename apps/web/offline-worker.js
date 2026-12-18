@@ -36,7 +36,7 @@ self.addEventListener("fetch", (event) => {
     url.origin === base.origin &&
     (url.pathname === base.pathname ||
       url.pathname === base.pathname + "index.html" ||
-      /^\/(?:projects(?:\/[^/]+)?|focus|records|categories)\/?$/.test(
+      /^\/(?:projects(?:\/[^/]+)?|goals(?:\/[^/]+)?|focus|records|categories|recurring|calendar|analysis|reviews|route-import)\/?$/.test(
         url.pathname,
       ));
   if (!entry && !urls.has(url.href)) return;
