@@ -19,7 +19,7 @@ pnpm install
 pnpm dev
 ```
 
-打开终端输出的地址（默认 `http://localhost:5173`）即可直接使用，无需环境变量、数据库或 API 密钥。
+打开终端输出的地址（默认 `http://localhost:5173`）即可直接使用，无需环境变量、数据库或 API 密钥。完整操作说明见 [使用文档](USER-GUIDE.md)。
 
 ## 常用脚本
 
@@ -58,4 +58,4 @@ tests/
 
 ## 开源许可
 
-公开发布前由维护者确认并补入 `LICENSE` 文件。
+本项目采用 [MIT License](LICENSE) 开源。
